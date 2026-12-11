@@ -2,12 +2,18 @@
 # Public discovery policy:
 # - Allow search crawlers and OAI-SearchBot to read the public game page.
 # - Disallow GPTBot for model-training crawl while still allowing ChatGPT Search.
-# - Block query-string URLs (tracking params are scrubbed client-side).
+# - Tracking params (?from=, utm_*) stay crawlable: canonical points to the clean URL. Only sensitive params are blocked.
 
 User-agent: OAI-SearchBot
 Allow: /
 Allow: /llms.txt
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*email=
 
 User-agent: GPTBot
 Disallow: /
@@ -15,11 +21,23 @@ Disallow: /
 User-agent: ChatGPT-User
 Allow: /
 Allow: /llms.txt
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*email=
 
 User-agent: *
 Allow: /
 Allow: /llms.txt
-Disallow: /*?*
+Disallow: /*?*token=
+Disallow: /*?*access_token=
+Disallow: /*?*refresh_token=
+Disallow: /*?*id_token=
+Disallow: /*?*code=
+Disallow: /*?*state=
+Disallow: /*?*email=
 
 Sitemap: https://gacha.kiwimu.com/sitemap.xml
