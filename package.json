@@ -7,6 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
+    "test": "node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
