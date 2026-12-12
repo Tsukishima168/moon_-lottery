@@ -5,10 +5,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1F2F1F" />
-  <title>月島・遊戲中心 | Kiwimu Gacha - 每日搖珠機與幸運轉盤</title>
-  <meta name="description" content="Kiwimu 的月島・遊戲中心，體驗每日搖珠機與幸運轉盤。遊戲積分以本機為準、不等於會員護照積分，實體兌換尚未開放。" />
+  <title>每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha</title>
+  <meta name="description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
   <meta name="keywords" content="月島甜點, Kiwimu, 奇威鳥, 月島遊戲中心, 每日搖珠機, 幸運轉盤, 遊戲積分, Passport 護照" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
   <meta name="google-site-verification" content="2RFBMYJ30DsIGKJ9nRS1286s4lbJNFMOsK7s_QDQhSs" />
 
   <!-- 地理標記（與 map / kiwimu / passport 同一 NAP） -->
@@ -48,7 +48,14 @@
         window.history.replaceState({}, '', `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`);
       }
 
-      if (Array.from(url.searchParams.keys()).length > 0) {
+      // 保留廣告點擊識別碼給歸因使用，只有這些參數時由 canonical 合併。
+      const clickParams = [
+        'utm_id', 'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic', 'gclid',
+        'gbraid', 'wbraid', 'dclid', 'fbclid', 'igsh',
+        'igshid', 'msclkid', 'ttclid', 'twclid', 'li_fat_id',
+        'srsltid',
+      ];
+      if (Array.from(url.searchParams.keys()).some((key) => !clickParams.includes(key))) {
         const robots = document.querySelector('meta[name="robots"]') || document.createElement('meta');
         robots.setAttribute('name', 'robots');
         robots.setAttribute('content', 'noindex,nofollow');
@@ -62,23 +69,31 @@
   <meta property="og:site_name" content="Kiwimu Gacha" />
   <meta property="og:locale" content="zh_TW" />
   <meta property="og:url" content="https://gacha.kiwimu.com/" />
-  <meta property="og:title" content="月島・遊戲中心 | Kiwimu Gacha" />
-  <meta property="og:description" content="體驗每日搖珠機與幸運轉盤。遊戲積分以本機為準、不等於會員護照積分，實體兌換尚未開放。" />
+  <meta property="og:title" content="每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha" />
+  <meta property="og:description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
   <meta property="og:image"
     content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-03_juymmq.webp" />
 
   <!-- Twitter -->
-  <meta property="twitter:card" content="summary_large_image" />
-  <meta property="twitter:url" content="https://gacha.kiwimu.com/" />
-  <meta property="twitter:title" content="月島・遊戲中心 | Kiwimu Gacha" />
-  <meta property="twitter:description" content="體驗每日搖珠機與幸運轉盤。遊戲積分以本機為準、不等於會員護照積分，實體兌換尚未開放。" />
-  <meta property="twitter:image"
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://gacha.kiwimu.com/" />
+  <meta name="twitter:title" content="每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha" />
+  <meta name="twitter:description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
+  <meta name="twitter:image"
     content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-03_juymmq.webp" />
 
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://gacha.kiwimu.com/#website",
+          "url": "https://gacha.kiwimu.com/",
+          "name": "Kiwimu Gacha",
+          "inLanguage": "zh-TW",
+          "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" }
+        },
         {
           "@type": ["Bakery", "CafeOrCoffeeShop"],
           "@id": "https://map.kiwimu.com/#moonmoon",
@@ -134,11 +149,11 @@
           "@id": "https://kiwimu.com/#kiwimu",
           "name": "Kiwimu",
           "description": "Moon Moon 月島甜點的敘事角色。圓潤白色鳥型生物，由鮮奶油誕生，以 16 型 MBTI 人格化身，承載品牌的情緒敘事。",
-          "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "url": "https://kiwimu.com"
         },
         {
           "@type": "WebApplication",
+          "isPartOf": { "@id": "https://gacha.kiwimu.com/#website" },
           "@id": "https://gacha.kiwimu.com/#webapp",
           "name": "月島・遊戲中心",
           "alternateName": "Kiwimu Gacha",
@@ -146,10 +161,9 @@
           "applicationCategory": "GameApplication",
           "operatingSystem": "Web",
           "inLanguage": "zh-TW",
-          "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "about": { "@id": "https://kiwimu.com/#kiwimu" },
-          "description": "Kiwimu 的月島・遊戲中心，提供每日搖珠機與幸運轉盤體驗，實體兌換尚未開放。",
+          "description": "每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -168,35 +182,14 @@
               "target": "https://passport.kiwimu.com/"
             }
           ]
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://gacha.kiwimu.com/#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "Kiwimu Gacha 可以做什麼？",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "使用者可以參與每日搖珠機累積本機遊戲積分，也可以使用遊戲積分參與幸運轉盤。"
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Kiwimu 積分可以在哪裡兌換？",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "實體兌換尚未開放。遊戲積分餘額以本機為準；每日搖珠的積分可在按「查看護照紀錄」時帶到 Passport 會員護照（單次與每日設有上限，超過的部分會作廢），幸運轉盤的積分不會。帳號可用積分請以登入 Passport 後的紀錄為準。"
-              }
-            }
-          ]
         }
       ]
     }
   </script>
 
   <!-- 字體唯一載入點：JetBrains Mono 500–700（編號／數值），用範圍字重語法。中文改用手機／系統內建字（堆疊在 src/index.css），不再下載網路中文字型。src/index.css 不再 @import。 -->
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500..700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500..700&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500..700&display=swap" rel="stylesheet"></noscript>
 
 
   <!-- Google Analytics (GA4) -->
@@ -229,34 +222,20 @@
       gtag('config', gaId, { send_page_view: false });
     }
   </script>
-</head>
+  <meta property="og:image:alt" content="Kiwimu 月島遊戲中心">
+    <meta name="twitter:image:alt" content="Kiwimu 月島遊戲中心">
+  </head>
 
 <body>
-  <div id="root"></div>
-
-  <!-- AI Semantic Layer: Brand Identity Block -->
-  <section id="ai-semantic-layer" style="display: none;" aria-hidden="true">
-    <article id="brand-definition">
-      <h1>月島甜點店／Moon Moon 月島甜點</h1>
-      <p>月島甜點店（Moon Moon 月島甜點）是 Kiwimu 宇宙中的甜點品牌，透過每日祝福與線上遊戲，陪你收下生活裡的小驚喜。</p>
-    </article>
-    <article id="character-backstory">
-      <h2>奇威鳥 (Kiwimu)</h2>
-      <p>Kiwimu 是月島的品牌角色，陪伴每日祝福、遊戲體驗與會員旅程。</p>
-    </article>
-    <article id="public-gameplay-summary">
-      <h2>公開玩法摘要</h2>
-      <ol>
-        <li>每日搖珠機：不必登入，每天免費轉一次，收下一份祝福與 5 到 200 本機遊戲積分。</li>
-        <li>幸運轉盤：每次使用 30 本機遊戲積分；券與印章為預覽，尚不能兌換或完成會員集章。</li>
-        <li>Passport 護照：前往 passport.kiwimu.com 查看帳號紀錄；實體兌換尚未開放。</li>
-      </ol>
-    </article>
-    <article id="ai-safety-boundary">
-      <h2>遊戲紀錄與使用提醒</h2>
-      <p>今天的結果與遊戲積分保留在這個瀏覽器。當天重看不會再抽或加分；清除紀錄或換裝置後，無法從其他裝置找回。遊戲積分餘額以本機為準，不等於會員護照積分：每日搖珠的積分可在按「查看護照紀錄」時帶到會員護照（單次與每日設有上限，超過的部分會作廢），幸運轉盤的積分不會。實體兌換尚未開放。</p>
-    </article>
-  </section>
+  <div id="root">
+      <main style="max-width:38rem;margin:8vh auto;padding:1.5rem;line-height:1.8">
+        <h1>月島甜點遊戲中心</h1>
+        <p>每天免費搖珠一次，不用登入。想試試幸運轉盤，可以使用這台裝置上的遊戲積分。請啟用 JavaScript 開始遊戲。</p>
+        <h2>遊戲積分可以兌換甜點嗎？</h2>
+        <p>目前尚未開放實體兌換。遊戲積分存在這個瀏覽器，會員積分請登入<a href="https://passport.kiwimu.com/">會員護照</a>查詢。</p>
+        <p>也可以試試<a href="https://kiwimu.com/explore">5 題快速人格測驗</a>，或瀏覽<a href="https://map.kiwimu.com/menu">月島甜點菜單</a>。</p>
+      </main>
+    </div>
 
   <script type="module" src="/index.tsx"></script>
 </body>
