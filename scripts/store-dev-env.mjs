@@ -60,9 +60,11 @@ export async function startStore({ port = 0 } = {}) {
   const base = ['-X', '-h', root, '-p', '55442', '-d', 'postgres', '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose']
   const sql = async (text) => (await run(join(bin, 'psql'), [...base, '-c', text], { env })).stdout.trim()
   must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-schema.sql')])
+  // 本機每天都當營業日，否則週一就不能開發或測試；店休情境由測試自己設定
+  await sql("UPDATE public.business_settings SET setting_value = '{\"closed_days\":[]}'")
 
   // 只支援 api/store 用到的 PostgREST 語法；用到新語法會直接報錯，不會默默通過
-  const OPS = { eq: '=', gt: '>' }
+  const OPS = { eq: '=', gt: '>', gte: '>=' }
   const rest = createServer(async (req, res) => {
     const reply = (status, body, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(body) }
     try {
@@ -73,7 +75,7 @@ export async function startStore({ port = 0 } = {}) {
       const asRole = (q) => sql(`SET ROLE service_role; ${q}`)
       if (path[0] === 'rpc') {
         const args = Object.entries(body).map(([k, v]) => `${ident(k)} => ${lit(v)}`).join(', ')
-        return reply(200, await asRole(`SELECT public.${ident(path[1])}(${args})`))
+        return reply(200, await asRole(`SELECT to_json(public.${ident(path[1])}(${args}))`))
       }
       const table = `public.${ident(path[0])}`; const where = []; let order = '', limit = ''
       const columns = (url.searchParams.get('select') || '*').split(',').map((c) => c === '*' ? '*' : ident(c)).join(',')

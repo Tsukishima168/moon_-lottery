@@ -62,6 +62,7 @@ async function findPlay(db: AdminClient, id: unknown) {
 const ticket = (play: Json): Json => ({
   play_id: play.id, kind: play.kind, prize_id: play.prize_id, prize_label: play.prize_label, raffle_tickets: play.raffle_tickets,
   played_on: play.played_on, redeem_from: play.redeem_from, expires_on: play.expires_on, redeemed: play.redeemed_at !== null,
+  redeemed_at: play.redeemed_at,
 })
 
 /** 活動資訊與公開機率。未啟用時不透露獎池。 */
@@ -118,7 +119,23 @@ async function redeem({ req, body, config, db }: Context): Promise<Json> {
     if (!data || !safeEqual(data.code, text(body.code, 12))) return fail('bad_code')
     await done()
   }
-  return row ? rpc(db, 'store_gacha_redeem', { p_play_id: row.id }) : fail('not_found')
+  if (!row) return fail('not_found')
+  const result = await rpc(db, 'store_gacha_redeem', { p_play_id: row.id })
+  // 重複核銷要看得到第一次是什麼時候，店員才能判斷是手滑還是重複領
+  if (result.error === 'already_redeemed') return { ...result, redeemed_at: (await findPlay(db, row.id))?.redeemed_at ?? null }
+  return result
+}
+
+/** 關店核對用：今天各獎抽出幾個、核銷幾個（含之前抽到、今天來領的）。 */
+async function dailyCounts(db: AdminClient, eventId: string, today: string) {
+  const plays = () => db.from('store_plays').select('prize_id').eq('event_id', eventId)
+  const [drawn, redeemed] = await Promise.all([
+    plays().eq('played_on', today).eq('kind', 'draw'),
+    plays().gte('redeemed_at', `${today}T00:00:00+08:00`),
+  ])
+  if (drawn.error || redeemed.error) throw drawn.error ?? redeemed.error
+  const tally = (rows: Array<{ prize_id: string }>) => rows.reduce<Record<string, number>>((sum, r) => ({ ...sum, [r.prize_id]: (sum[r.prize_id] ?? 0) + 1 }), {})
+  return { drawn: tally(drawn.data), redeemed: tally(redeemed.data) }
 }
 
 async function staffLogin({ req, res, body, config, db }: Context): Promise<Json> {
@@ -136,12 +153,17 @@ async function staffLogout({ res }: Context): Promise<Json> {
 }
 
 async function staffToday({ db }: Context): Promise<Json> {
-  const result = await rpc(db, 'store_gacha_staff_today', { p_slug: EVENT_SLUG })
-  if (result.ok) return { ...result, phase: 'open' }
-  // 活動結束後還有獎要兌換，仍需要當天認證碼；這組碼不能抽獎，因為抽獎會另外檢查活動日期
   const row = await findEvent(db)
   const today = taipeiToday()
-  if (!row || today <= row.ends_on || today > addDays(row.ends_on, REDEEM_GRACE_DAYS)) return result
+  if (!row) return fail('event_closed')
+  // 店休日不產生認證碼，也就不能抽獎；特別開店日（例如 2/8）算營業日
+  const { data: openDay, error: openError } = await db.rpc('store_gacha_next_open_day', { p_day: today })
+  if (openError) throw openError
+  if (openDay !== today) return fail('store_closed')
+  const result = await rpc(db, 'store_gacha_staff_today', { p_slug: EVENT_SLUG })
+  if (result.ok) return { ...result, phase: 'open', ...(await dailyCounts(db, row.id, today)) }
+  // 活動結束後還有獎要兌換，仍需要當天認證碼；這組碼不能抽獎，因為抽獎會另外檢查活動日期
+  if (today <= row.ends_on || today > addDays(row.ends_on, REDEEM_GRACE_DAYS)) return result
   const { error } = await db.from('store_daily_codes').upsert(
     { event_id: row.id, valid_on: today, code: String(randomInt(1_000_000)).padStart(6, '0') },
     { onConflict: 'event_id,valid_on', ignoreDuplicates: true })
@@ -149,7 +171,7 @@ async function staffToday({ db }: Context): Promise<Json> {
   const { data, error: readError } = await db.from('store_daily_codes').select('code')
     .eq('event_id', row.id).eq('valid_on', today).single()
   if (readError) throw readError
-  return { ok: true, phase: 'redeem_only', date: today, code: data.code, plays: 0, remaining: {} }
+  return { ok: true, phase: 'redeem_only', date: today, code: data.code, plays: 0, remaining: {}, ...(await dailyCounts(db, row.id, today)) }
 }
 
 async function staffBirthday({ body, db }: Context): Promise<Json> {
