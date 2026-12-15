@@ -44,6 +44,37 @@
                     "value": "noindex"
                 }
             ]
+        },
+        {
+            "source": "/store/:path*",
+            "headers": [
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex"
+                },
+                {
+                    "key": "Cache-Control",
+                    "value": "no-store"
+                }
+            ]
+        }
+    ],
+    "rewrites": [
+        {
+            "source": "/store",
+            "destination": "/store.html"
+        },
+        {
+            "source": "/store/r",
+            "destination": "/store.html"
+        },
+        {
+            "source": "/store/staff",
+            "destination": "/store.html"
+        },
+        {
+            "source": "/store/rules",
+            "destination": "/store.html"
         }
     ]
 }

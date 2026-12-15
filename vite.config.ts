@@ -4,6 +4,13 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import type { Connect } from 'vite'
+
+const storeRoute: Connect.NextHandleFunction = (req, _res, next) => {
+  if (/^\/store(?:\/(rules|staff|r))?\/?(?:\?|$)/.test(req.url ?? '')) req.url = '/store.html'
+  next()
+}
+
 export default defineConfig(() => {
   return {
     server: {
@@ -12,6 +19,7 @@ export default defineConfig(() => {
     },
     build: {
       rollupOptions: {
+        input: ['index.html', 'store.html'],
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return
@@ -32,6 +40,11 @@ export default defineConfig(() => {
       },
     },
     plugins: [
+      {
+        name: 'store-pages',
+        configureServer(server) { server.middlewares.use(storeRoute) },
+        configurePreviewServer(server) { server.middlewares.use(storeRoute) },
+      },
       tailwindcss(),
       react(),
       {
@@ -96,6 +109,8 @@ export default defineConfig(() => {
           clientsClaim: true,
           importScripts: ['/pwa-retire-member-cache.js'],
           navigateFallback: '/',
+          navigateFallbackDenylist: [/^\/store(?:[/?]|$)/, /^\/api\//],
+          globIgnores: ['store.html'],
           globPatterns: ['**/*.{css,js,html,svg,png,jpg,ico,txt,woff2}'],
           runtimeCaching: [
             {

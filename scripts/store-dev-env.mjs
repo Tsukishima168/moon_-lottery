@@ -14,6 +14,7 @@ import { createServer as createVite } from 'vite'
 const here = dirname(fileURLToPath(import.meta.url))
 const run = promisify(execFile)
 export const DEV_PASSWORD = 'local-dev-only'
+export const DEV_MANAGER_PASSWORD = 'local-manager-password'
 export const PRIZES = [
   { id: 'basque', label: '北海道經典巴斯克 6 吋', weight: 5, redeem: 'later', tickets: 0 },
   { id: 'tiramisu', label: '提拉米蘇 200ml 一個', weight: 30, redeem: 'now', tickets: 0 },
@@ -61,6 +62,19 @@ export async function startStore({ port = 0 } = {}) {
   const sql = async (text) => (await run(join(bin, 'psql'), [...base, '-c', text], { env })).stdout.trim()
   must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-schema.sql')])
   // 本機每天都當營業日，否則週一就不能開發或測試；店休情境由測試自己設定
+  await sql(`CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$
+      SELECT nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+    CREATE TABLE public.user_events(user_id uuid, site text,event_type text,created_at timestamptz default now(),metadata jsonb);
+    GRANT USAGE ON SCHEMA auth TO authenticated;`)
+  must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-operations.sql')])
+  // Local recorder for the service-only events RPC. No customer fields.
+  await sql(`CREATE TABLE local_audit(actor uuid, kind text, site text, meta jsonb);
+    CREATE FUNCTION public.insert_user_event_for_user(p_user_id uuid,p_event_type text,p_site text,p_metadata jsonb)
+    RETURNS uuid LANGUAGE sql SECURITY DEFINER AS $$
+      INSERT INTO public.local_audit VALUES(p_user_id,p_event_type,p_site,p_metadata) RETURNING gen_random_uuid();
+    $$;
+    REVOKE EXECUTE ON FUNCTION public.insert_user_event_for_user(uuid,text,text,jsonb) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION public.insert_user_event_for_user(uuid,text,text,jsonb) TO service_role;`)
   await sql("UPDATE public.business_settings SET setting_value = '{\"closed_days\":[]}'")
 
   // 只支援 api/store 用到的 PostgREST 語法；用到新語法會直接報錯，不會默默通過
@@ -112,7 +126,8 @@ export async function startStore({ port = 0 } = {}) {
 
   Object.assign(process.env, {
     SUPABASE_URL: `http://127.0.0.1:${rest.address().port}`, SUPABASE_SERVICE_ROLE_KEY: 'local-service-key',
-    STORE_STAFF_PASSWORD: DEV_PASSWORD, STORE_SESSION_SECRET: 'local-session-secret-local-session-secret', STORE_EVENT_SLUG: 'local',
+    STORE_STAFF_PASSWORD: DEV_PASSWORD, STORE_SESSION_SECRET: 'local-session-secret-local-session-secret', STORE_EVENT_SLUG: 'local', STORE_LOCAL_TEST: '1',
+    STORE_MANAGER_PASSWORD: DEV_MANAGER_PASSWORD,
   })
   for (const k of ['VERCEL', 'VERCEL_ENV', 'VERCEL_URL', 'VERCEL_BRANCH_URL']) delete process.env[k]
 
@@ -145,6 +160,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   await store.sql(`INSERT INTO public.store_events(slug,name,starts_on,ends_on,is_active,prizes,caps)
     VALUES ('local','月島每日一抽（本機）',public.store_gacha_today(),public.store_gacha_today()+41,true,${lit(PRIZES)},${lit(CAPS)})`)
   const { code } = JSON.parse(await store.sql("SELECT public.store_gacha_staff_today('local')"))
-  console.log(`本機扭蛋環境：${store.url}\n今天認證碼 ${code}｜店員密碼 ${DEV_PASSWORD}（只在本機有效）\nCtrl+C 結束並清除資料`)
+  console.log(`本機扭蛋環境：${store.url}\n今天認證碼 ${code}｜店員密碼 ${DEV_PASSWORD}｜店主密碼 ${DEV_MANAGER_PASSWORD}（只在本機有效）\nCtrl+C 結束並清除資料`)
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0))
 }
