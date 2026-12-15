@@ -120,6 +120,18 @@ try {
   check('三項都對可補發', r.ok && r.plays.length === 1 && r.plays[0].play_id === c.play_id, r)
   for (const o of [{ name: '王大明' }, { birthday: '1990-05-06' }, { phone: '0912999999' }]) check('任一項不對，訊息相同', (await recover(o)).error === 'no_match')
 
+  // 臨時停辦：關掉 is_active 就不能抽，但已中獎的人由登入的店員照常核銷
+  ip = '10.0.0.7'
+  const d = await draw('0912000010')
+  await setEvent('is_active=false')
+  check('停辦後不能抽', (await draw('0912000011')).error === 'event_closed')
+  const stopped = await call('staff-today', {}, staff)
+  check('停辦後不再提供認證碼', stopped.error === 'event_closed', stopped)
+  await store.sql(`UPDATE public.store_plays SET redeem_from=${T} WHERE id='${d.play_id}'`)
+  check('停辦後登入的店員仍可核銷', (await call('redeem', { play_id: d.play_id }, staff)).ok)
+  await setEvent('is_active=true')
+  ip = '10.0.0.6'
+
   // 活動結束後仍可核銷，但不能抽
   await store.sql(`DELETE FROM public.store_daily_codes; UPDATE public.store_plays SET redeem_from=${T} WHERE id='${c.play_id}'`)
   await setEvent(`starts_on=${T}-40, ends_on=${T}-1`)
