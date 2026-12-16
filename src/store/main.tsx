@@ -322,6 +322,23 @@ function Activity() {
   } catch {
     /* submit handles blocked storage */
   }
+  if (campaign.status === 'unavailable' && route === '/store/rules')
+    return (
+      <>
+        <h1>來店扭蛋怎麼玩？</h1>
+        <p>活動尚未開始。開放後，這裡會列出活動日期、獎項與機率。</p>
+        <ol>
+          {rules.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <h2>需要登入嗎？</h2>
+        <p>不需要登入 Passport。是否加入 LINE 或同意行銷，都不影響一般抽獎資格。</p>
+        <Privacy />
+        <a className="primary" href="/store">回活動頁</a>
+        <a href="https://map.kiwimu.com/menu">先看看甜點目錄</a>
+      </>
+    )
   if (campaign.status === 'unavailable')
     return (
       <section className="campaign">
@@ -472,7 +489,9 @@ function App() {
           <Moon size={21} />
           月島甜點
         </a>
-        {route !== '/store/staff' && <a href="/store/rules">玩法與規則</a>}
+        {route === '/store/rules' ? (
+          <a href="/store">回活動頁</a>
+        ) : route !== '/store/staff' && <a href="/store/rules">玩法與規則</a>}
       </header>
       {route === '/store/staff' ? (
         <Staff />
