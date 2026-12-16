@@ -147,11 +147,11 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
   return (
     <>
       <details>
-        <summary>連結會員 Passport</summary>
+        <summary>客人想連結 Passport 會員</summary>
         <form onSubmit={pair} autoComplete="off">
           <p>
-            客人要先參加過扭蛋，並勾選同意行銷與跨站整合。配對碼在客人的
-            Passport「我的跨站紀錄」，5 分鐘內有效。
+            不連結也能抽獎，客人提起時再用。客人要參加過扭蛋，並同意行銷與跨站整合。請他打開
+            Passport「我的跨站紀錄」，把配對碼給你，5 分鐘內有效。
           </p>
           <label>
             配對碼
@@ -189,8 +189,8 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
       <details ref={panel} onToggle={event => {
         if (!event.currentTarget.open) clearManager()
       }}>
-        <summary>店主功能</summary>
-        <p>操作完請收合，清除店主密碼與本次畫面資料。</p>
+        <summary>店主專用：補抽、期末摸彩</summary>
+        <p>需要店主密碼。用完請收起這一段，密碼會自動清掉。</p>
         <label>
           店主密碼
           <input
@@ -200,8 +200,8 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
             onChange={(e) => setManager(e.target.value)}
           />
         </label>
-        <h2>故障補抽</h2>
-        <p>限故障當日起 3 天內。沿用當天的每日一次與數量上限。</p>
+        <h3>故障補抽</h3>
+        <p>當天系統壞掉、客人沒抽到時使用，3 天內要補。每人一天還是只能抽一次。</p>
         <form onSubmit={makeup} autoComplete="off">
           <label>
             故障日期
@@ -263,7 +263,7 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
             </a>
           </article>
         )}
-        <h2>期末摸彩</h2>
+        <h3>期末摸彩</h3>
         <p>2027/2/20 19:30 起才能抽。抽出後名單固定，不能重抽。</p>
         {step(final ? '更新進度' : '查看進度', 'read')}
         {notice('final')}

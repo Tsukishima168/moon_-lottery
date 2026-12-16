@@ -168,6 +168,39 @@ input[type='checkbox'] {
   color: var(--gold);
   letter-spacing: 0.1em;
 }
+.counter b,
+.counter span {
+  display: block;
+  text-wrap: balance;
+}
+.counter b {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+.staff h3 {
+  font-size: 19px;
+  margin: 24px 0 4px;
+}
+.staff table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.staff th,
+.staff td {
+  padding: 10px 0;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.staff th {
+  font-size: 14px;
+  font-weight: 500;
+}
+.staff th:first-child,
+.staff td:first-child {
+  text-align: left;
+}
 @keyframes reveal {
   from {
     transform: translateY(14px) rotate(-2deg);
