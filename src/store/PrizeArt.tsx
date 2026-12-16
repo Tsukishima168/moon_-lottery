@@ -1,7 +1,7 @@
 import { Gift, TicketPercent } from 'lucide-react'
 import { useState } from 'react'
 
-// Shop 與 Map 共用的北海道經典、經典提拉米蘇、乾濕分離烤布丁原圖。
+// 提拉米蘇、布丁＝Cloudinary 圖庫實拍（Nikon），巴斯克＝菜單圖（圖庫尚無實拍），祝福＝Kiwimu 插圖。
 const photos = new Set(['basque', 'tiramisu', 'pudding', 'blessing'])
 export function prizeImage(id: string) {
   return photos.has(id)
