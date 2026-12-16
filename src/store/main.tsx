@@ -92,6 +92,18 @@ function Rules({ campaign }: { campaign: Campaign }) {
   )
 }
 
+function DrawProgress({ step }: { step: 0 | 1 | 2 }) {
+  return (
+    <ol className="draw-progress" aria-label="參加進度">
+      {['填寫資料', '到店驗證', '查看結果'].map((label, index) => (
+        <li key={label} aria-current={index === step ? 'step' : undefined}>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function Draw({ first, back }: { first: boolean; back: () => void }) {
   const [birthday, setBirthday] = useState('')
   const [staff, setStaff] = useState(false)
@@ -100,6 +112,11 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
   const formRef = useRef<HTMLFormElement>(null)
   const [won, setWon] = useState<Ticket>()
   const [revealed, setRevealed] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [staff, won, revealed])
   const finish = useCallback(() => setRevealed(true), [])
   const date = today()
   const minor = birthday > String(Number(date.slice(0, 4)) - 18) + date.slice(4)
@@ -163,7 +180,13 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         setStaff(false)
     }
   }
-  if (won && revealed) return <Voucher id={won.play_id} initial={won} />
+  if (won && revealed)
+    return (
+      <>
+        <DrawProgress step={2} />
+        <Voucher id={won.play_id} initial={won} />
+      </>
+    )
   if (won)
     return (
       <>
@@ -173,7 +196,8 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
     )
   return (
     <form ref={formRef} onSubmit={submit} autoComplete="off">
-      <h1>{staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
+      <DrawProgress step={staff ? 1 : 0} />
+      <h1 ref={heading} tabIndex={-1}>{staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
       <div hidden={staff}>
         <label>
           手機號碼
@@ -291,10 +315,6 @@ function Activity() {
       </>
     )
   if (!campaign) return <p role="status">讀取活動中…</p>
-  if (campaign.status === 'unavailable') return <h1>活動尚未開始</h1>
-  if (route === '/store/rules') return <Rules campaign={campaign} />
-  if (mode)
-    return <Draw first={mode === 'first'} back={() => setMode(undefined)} />
   let last, pending
   try {
     last = sessionStorage.getItem(lastKey)
@@ -302,6 +322,22 @@ function Activity() {
   } catch {
     /* submit handles blocked storage */
   }
+  if (campaign.status === 'unavailable')
+    return (
+      <section className="campaign">
+        <Machine />
+        <div className="intro">
+          <h1>月島每日一抽</h1>
+          <h2>活動尚未開始</h2>
+          <p>活動開放後，這裡會公布日期、獎項和參加方式。</p>
+          {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
+          <button onClick={() => location.reload()}>重新確認活動狀態</button>
+        </div>
+      </section>
+    )
+  if (route === '/store/rules') return <Rules campaign={campaign} />
+  if (mode)
+    return <Draw first={mode === 'first'} back={() => setMode(undefined)} />
   return (
     <>
       <section className="campaign">
@@ -310,7 +346,9 @@ function Activity() {
           <h1>月島每日一抽</h1>
           <div className="dates">
             {campaign.starts_on.replaceAll('-', '.')} —{' '}
-            {campaign.ends_on.slice(5).replace('-', '.')}
+            {(campaign.starts_on.slice(0, 4) === campaign.ends_on.slice(0, 4)
+              ? campaign.ends_on.slice(5)
+              : campaign.ends_on).replaceAll('-', '.')}
           </div>
           {pending && (
             <p role="alert">

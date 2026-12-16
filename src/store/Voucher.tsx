@@ -77,7 +77,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         <button onClick={refresh}>重新查詢</button>
       </>
     ) : (
-      <p>正在開獎…</p>
+      <p role="status">正在確認獎項…</p>
     )
   const expired = ticket.expires_on && today() > ticket.expires_on
   const early = ticket.redeem_from && today() < ticket.redeem_from
@@ -99,7 +99,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
             <b>
               {ticket.redeem_from} ～ {ticket.expires_on}
             </b>
-            <h2>
+            <h2 aria-live="polite">
               {ticket.redeemed
                 ? '已核銷'
                 : expired
@@ -135,6 +135,13 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
             複製兌換連結
           </button>
           <span role="status">{saved}</span>
+          {!confirming && (
+            <button disabled={busy} onClick={async () => {
+              setBusy(true)
+              setTicket(undefined)
+              try { await refresh() } finally { setBusy(false) }
+            }}>重新確認兌換狀態</button>
+          )}
           {!early &&
             (confirming ? (
               <form onSubmit={redeem}>
