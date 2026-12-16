@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
 import { inspect } from 'node:util'
-import { CAPS, DEV_PASSWORD, PRIZES, lit, startStore } from './store-dev-env.mjs'
+import { CAPS, DEV_MANAGER_PASSWORD, DEV_PASSWORD, PRIZES, lit, startStore } from './store-dev-env.mjs'
+
+import { storeHours } from '../api/_lib/store-hours.ts'
 
 const store = await startStore()
 let passed = 0
@@ -23,6 +25,13 @@ const setEvent = (set) => store.sql(`UPDATE public.store_events SET ${set}`)
 const T = 'public.store_gacha_today()'
 
 try {
+  for (const [instant, expected] of [
+    ['2027-02-08T12:59:59+08:00', false], ['2027-02-08T13:00:00+08:00', true],
+    ['2027-02-08T18:00:00+08:00', false], ['2027-02-06T18:59:59+08:00', true],
+    ['2027-02-06T19:00:00+08:00', false], ['2027-02-07T11:00:00+08:00', true],
+    ['2027-02-07T18:00:00+08:00', false],
+  ]) check('台灣營業時間 ' + instant, storeHours(new Date(instant)).open === expected)
+  check('台灣午夜換日', storeHours(new Date('2027-02-07T16:00:00Z')).day === '2027-02-08')
   // 活動尚未建立
   const none = await (await fetch(`${store.url}/api/store/event`)).json()
   check('沒有活動回 unavailable', none.status === 'unavailable', none)
@@ -40,6 +49,7 @@ try {
   for (const origin of ['https://evil.example', 'https://gacha.kiwimu.com.evil.example', 'null']) check(`擋下來源 ${origin}`, (await call('draw', {}, { headers: { origin } })).status === 403)
   check('壞掉的 JSON 400', (await call('draw', null, { raw: '{' })).status === 400)
   check('陣列不是合法內容', (await call('draw', null, { raw: '[]' })).status === 400)
+  check('控制字元不會變成系統錯誤', (await call('draw', { phone: '0912000000', code: '\u0000', request_id: randomUUID(), profile: { name: '王\u0000', birthday: '1990-05-05', consent: true } })).error === 'bad_code')
   check('表單格式不收', (await call('draw', null, { raw: 'a=1', headers: { 'content-type': 'text/plain' } })).status === 415)
 
   // 店員登入
@@ -95,6 +105,8 @@ try {
   check('客人手機上輸入認證碼核銷，只成功一次', both.filter((r) => r.ok).length === 1 && both.filter((r) => r.error === 'already_redeemed' && Date.parse(r.redeemed_at) > 0).length === 5, both)
   const b = await draw('0912000002')
   check('店員裝置登入後直接核銷', (await call('redeem', { play_id: b.play_id }, staff)).redeemed === true)
+  const sources = await store.sql("SELECT string_agg(meta->>'source',',' ORDER BY meta->>'source') FROM local_audit WHERE kind='store_redeemed'")
+  check('只記錄成功核銷，來源各一次', sources === 'daily_code,staff')
   const c = await draw('0912000003')
   check('二獎每天 2 個，第 3 位改三獎', c.prize_id === 'pudding', c)
   check('下次來店的獎今天不能核銷', (await call('redeem', { play_id: c.play_id, code })).error === 'too_early')
@@ -105,6 +117,9 @@ try {
   await hours({ closed_days: [dow] }); check('每週公休日不給認證碼', (await call('staff-today', {}, staff)).error === 'store_closed')
   await hours({ closed_days: [dow], special_openings: [day] }); check('特別開店日照常', (await call('staff-today', {}, staff)).ok)
   await hours({ closed_days: [], special_closures: [day] }); check('臨時店休不給認證碼', (await call('staff-today', {}, staff)).error === 'store_closed')
+  check('臨時店休同步關閉活動頁', (await event()).status === 'closed')
+  check('已發的認證碼不能在臨時店休抽獎', (await draw('0912000088')).error === 'store_closed')
+  check('臨時店休不能領生日禮', (await call('staff-birthday', { phone: '0912000001' }, staff)).error === 'store_closed')
   await hours({ closed_days: [] })
   ip = '10.0.0.5'
   const guess = await Promise.all(Array.from({ length: 50 }, () => call('redeem', { play_id: c.play_id, code: 'zzz' })))
@@ -145,6 +160,76 @@ try {
   await setEvent(`starts_on=${T}+1, ends_on=${T}+5`)
   check('活動前：upcoming，店員頁未開', (await event()).status === 'upcoming' && (await call('staff-today', {}, staff)).error === 'event_closed')
 
+  // 店主：故障補抽
+  ip = '10.0.0.8'
+  await store.sql('DELETE FROM public.store_daily_codes')
+  await setEvent(`starts_on=${T}-10, ends_on=${T}+10, prizes=${lit(only('pudding'))}`)
+  const boss = (operation, extra = {}, options = staff) => call('staff-manager', { operation, manager: DEV_MANAGER_PASSWORD, checked: true, ...extra }, options)
+  const dayOf = (n) => store.sql(`SELECT ${T}-${n}`)
+  const [yesterday, tooOld] = [await dayOf(1), await dayOf(4)]
+  const guest = { phone: '0912000201', name: '補抽客', birthday: '1990-05-05', day: yesterday, consent: true, request_id: randomUUID() }
+  check('店主功能也要先登入店員', (await boss('read', {}, {})).status === 401 && (await call('staff-pair')).status === 401)
+  check('店主密碼錯', (await boss('read', { manager: DEV_PASSWORD })).error === 'bad_password')
+  for (const bad of [undefined, 'short', DEV_PASSWORD, process.env.STORE_SESSION_SECRET]) {
+    if (bad === undefined) delete process.env.STORE_MANAGER_PASSWORD; else process.env.STORE_MANAGER_PASSWORD = bad
+    check('店主密碼未設定、太短或與其他密鑰相同就停用', (await boss('read', { manager: bad ?? '' })).error === 'manager_disabled')
+  }
+  process.env.STORE_MANAGER_PASSWORD = DEV_MANAGER_PASSWORD
+  check('補抽要客人同意與店主核對', (await boss('makeup', { ...guest, consent: false })).error === 'consent_required' && (await boss('makeup', { ...guest, checked: false })).error === 'consent_required')
+  check('超過三天不能補抽', (await boss('makeup', { ...guest, day: tooOld })).error === 'makeup_closed')
+  check('不存在的日期', (await boss('makeup', { ...guest, day: '2027-02-30' })).error === 'bad_profile')
+  const made = await boss('makeup', guest)
+  check('補抽成功，回應不含個資', made.ok && made.prize_id === 'pudding' && !['name', 'phone', 'member_id'].some((k) => k in made), made)
+  check('斷線重送拿回同一個結果', (await boss('makeup', guest)).play_id === made.play_id)
+  check('同一天不能補抽第二次', (await boss('makeup', { ...guest, request_id: randomUUID() })).error === 'already_played')
+  check('補抽記在故障當天', (await store.sql(`SELECT played_on::text FROM public.store_plays WHERE id='${made.play_id}'`)) === yesterday)
+  check('同手機但姓名不符', (await boss('makeup', { ...guest, name: '別人', day: await dayOf(2), request_id: randomUUID() })).error === 'no_match')
+
+  // 店員：連結 Passport
+  const account = randomUUID()
+  await store.sql(`INSERT INTO auth.users(id) VALUES ('${account}');
+    INSERT INTO public.passport_activity_settings(account,enabled_at,pair_code,pair_until) VALUES ('${account}',now(),'ABCDEF012345',now()+interval '5 minutes')`)
+  const pairing = { phone: guest.phone, name: guest.name, birthday: guest.birthday, pair: 'abcdef012345', checked: true }
+  const pair = (extra = {}) => call('staff-pair', { ...pairing, ...extra }, staff)
+  check('沒核對本人不能配對', (await pair({ checked: false })).error === 'no_match')
+  check('沒同意行銷與整合不能配對', (await pair()).error === 'no_match')
+  await store.sql(`UPDATE public.store_members SET marketing_consent=true, marketing_consent_at=now() WHERE phone='${guest.phone}'`)
+  check('姓名不符不能配對', (await pair({ name: '別人' })).error === 'no_match')
+  check('配對碼不分大小寫，配對成功', (await pair()).ok)
+  check('配對碼只能用一次', (await pair()).error === 'no_match')
+  check('連到正確的帳號', (await store.sql(`SELECT user_id FROM public.store_members WHERE phone='${guest.phone}'`)) === account)
+
+  // 店主：期末摸彩。實際抽出受日期限制，名單直接放進資料庫，測試領獎流程。
+  check('活動還沒結束不能抽期末獎', (await boss('draw')).error === 'too_early')
+  const before = await boss('read')
+  check('抽出前只看得到券數', before.ok && before.drawn === false && !('winners' in before), before)
+  await store.sql(`INSERT INTO public.store_final_entries(event_id,member_id,tickets,position)
+    SELECT e.id, m.id, 1, row_number() OVER (ORDER BY m.phone) FROM public.store_events e, public.store_members m WHERE m.phone IN ('0912000001','0912000002','0912000003')`)
+  const drawn = await boss('draw')
+  check('已有名單就不會重抽', drawn.drawn && drawn.winners.length === 3 && drawn.position === 1 && drawn.state === 'waiting', drawn)
+  check('名單只有遮蔽姓名與末三碼', drawn.contact === null && !/王小明|0912000/.test(JSON.stringify(drawn)), drawn)
+  check('查電話只給目前的得獎者', (await boss('contact', { position: 1 })).contact === '0912000001' && !(await boss('contact', { position: 2 })).contact)
+  check('每個動作都要確認', (await boss('accepted', { position: 1, checked: false })).error === 'confirm_required')
+  check('還沒回覆不能直接取貨', (await boss('claimed', { position: 1 })).error === 'stale_winner')
+  const next = await boss('declined', { position: 1 })
+  check('放棄後由備取遞補', next.position === 2 && next.state === 'waiting', next)
+  check('舊畫面重按不會多跳一位', (await boss('declined', { position: 1 })).error === 'stale_winner')
+  check('回覆後取貨', (await boss('accepted', { position: 2 })).state === 'accepted' && (await boss('claimed', { position: 2 })).state === 'claimed')
+  check('取貨後不能再改', (await boss('declined', { position: 2 })).error === 'stale_winner')
+  check('抽出後不能再補抽', (await boss('makeup', { ...guest, phone: '0912000202', request_id: randomUUID() })).error === 'makeup_closed')
+  ip = '10.0.0.9'
+  for (let i = 0; i < 5; i++) await boss('read', { manager: 'wrong-manager-password' })
+  check('店主密碼錯 5 次後鎖住，正確密碼也不行', (await boss('read')).error === 'too_many_attempts')
+  ip = '10.0.0.6'
+
+  const logout = await call('staff-logout', {}, staff)
+  check('登出清除登入 cookie', logout.ok && logout.headers.get('set-cookie').includes('Max-Age=0'))
+  const audit = await store.sql("SELECT DISTINCT kind FROM local_audit")
+  check('店員登入成功、失敗、查詢、登出軌跡', ['store_staff_login','store_staff_login_failed','store_staff_lookup','store_staff_logout'].every(k => audit.split('\n').includes(k)))
+  check('店主操作留下軌跡', ['store_staff_pair','store_manager_makeup','store_manager_contact','store_manager_declined','store_manager_claimed'].every(k => audit.split('\n').includes(k)), audit)
+  check('稽核不留客人或憑證欄位', await store.sql("SELECT count(*) FROM local_audit WHERE actor IS NOT NULL OR site <> 'gacha' OR meta - 'source' <> '{}'::jsonb") === '0')
+  await store.sql('DROP TABLE local_audit')
+  check('稽核中斷不阻擋店員登出', (await call('staff-logout', {}, staff)).ok)
   // 設定與故障
   const logs = []; const original = console.error; console.error = (...x) => logs.push(x.map((y) => inspect(y, { depth: 5 })).join(' '))
   process.env.STORE_STAFF_PASSWORD = 'changed-password'
