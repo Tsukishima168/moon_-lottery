@@ -19,6 +19,7 @@ body {
   margin: 0;
 }
 main {
+  overflow-wrap: anywhere;
   width: min(100%, 530px);
   margin: auto;
   padding: 0 clamp(16px, 5vw, 32px) 56px;
@@ -451,6 +452,10 @@ button.knob:active {
   flex: none;
   border-radius: 14px;
 }
+.prize-row .prize-art:has(.discount) {
+  min-width: max-content;
+  padding: 2px;
+}
 .prize-row > span {
   text-wrap: balance;
 }
@@ -553,7 +558,7 @@ header a {
   margin: 32px 0 9px;
 }
 .dates {
-  white-space: nowrap;
+  text-wrap: balance;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, StoreError, ticketUrl, today, type Ticket } from './api'
 
 type Final = {
@@ -30,12 +30,38 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
   // 斷線重試要沿用同一個編號，才會拿回同一個結果；換人或換日期就換新的。
   const attempt = useRef({ key: '', id: '' })
 
+  const panel = useRef<HTMLDetailsElement>(null)
+  const generation = useRef(0)
+  function clearManager() {
+    generation.current++
+    panel.current?.querySelector('form')?.reset()
+    setManager('')
+    setBirthday('')
+    setTicket(undefined)
+    setFinal(undefined)
+    setChecked(false)
+    setMessage({ at: '', text: '' })
+  }
+  useEffect(() => {
+    function lock() {
+      if (panel.current?.open) {
+        panel.current.open = false
+        clearManager()
+      }
+    }
+    window.addEventListener('pagehide', lock)
+    return () => window.removeEventListener('pagehide', lock)
+  }, [])
+
   async function run<T>(at: string, action: string, body: object) {
     if (busy) return
     setBusy(true)
     setMessage({ at: '', text: '' })
     try {
-      return await api<T>(action, body)
+      const started = generation.current
+      const result = await api<T>(action, body)
+      if (action === 'staff-manager' && started !== generation.current) return
+      return result
     } catch (err) {
       if (err instanceof StoreError && err.code === 'staff_required') onExpire()
       else if (at === 'final' && (err as StoreError).code === 'too_early')
@@ -160,8 +186,11 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
           {notice('pair')}
         </form>
       </details>
-      <details>
+      <details ref={panel} onToggle={event => {
+        if (!event.currentTarget.open) clearManager()
+      }}>
         <summary>店主功能</summary>
+        <p>操作完請收合，清除店主密碼與本次畫面資料。</p>
         <label>
           店主密碼
           <input
