@@ -682,3 +682,69 @@ header a {
     transition: none;
   }
 }
+
+.draw-progress {
+  display: flex;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+  font-size: .875rem;
+  text-align: center;
+}
+.draw-progress li {
+  position: relative;
+  flex: 1;
+  padding-top: 9px;
+  background: linear-gradient(#0a3c2b26 0 0) top / 100% 3px no-repeat;
+}
+.draw-progress [aria-current] {
+  font-weight: 700;
+}
+.draw-progress [aria-current]::before,
+.draw-progress li:has(~ [aria-current])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: #996621;
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .draw-progress [aria-current]::before {
+    animation: draw-step .42s ease-out both;
+  }
+  button.knob:enabled::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border: 2px solid #ffe9a8;
+    border-radius: 50%;
+    animation: moon-ring 1.55s ease-out 3 both;
+    pointer-events: none;
+  }
+  .prize-row {
+    animation: prize-arrive .38s ease-out backwards;
+  }
+  .prize-row:nth-child(2 of .prize-row) { animation-delay: 60ms }
+  .prize-row:nth-child(3 of .prize-row) { animation-delay: 120ms }
+  .prize-row:nth-child(4 of .prize-row) { animation-delay: 180ms }
+  .prize-row:nth-child(5 of .prize-row) { animation-delay: 240ms }
+}
+@keyframes draw-step { from { transform: scaleX(0) } }
+@keyframes moon-ring {
+  from { transform: scale(.92); opacity: 0 }
+  24% { opacity: 1 }
+  to { transform: scale(1.52); opacity: 0 }
+}
+@keyframes prize-arrive { from { opacity: 0; transform: translateY(9px) } }
+
+@media (max-width: 480px) {
+  .dates {
+    gap: 3%;
+    letter-spacing: .055em;
+    font-size: clamp(1rem, 4.7vw, 1.1875rem);
+  }
+  .dates::before, .dates::after {
+    width: 7%;
+  }
+}
