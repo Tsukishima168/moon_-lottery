@@ -2,6 +2,7 @@
   --ink: #1f2f1f;
   --paper: #f5f0e8;
   --gold: #d7c678;
+  --gold-deep: #996621;
   --forest: #304f2f;
   --line: #d8d7c4;
   font:
@@ -706,7 +707,7 @@ header a {
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: #996621;
+  background: var(--gold-deep);
   transform-origin: left;
 }
 @media (prefers-reduced-motion: no-preference) {

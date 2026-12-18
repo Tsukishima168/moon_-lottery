@@ -32,8 +32,8 @@ function KiwimuButton({
       "active:scale-[0.98] transition-all",
     ].join(" "),
     accent: [
-      "bg-[#D4FF00] text-[#111111] border-2 border-[#111111]",
-      "shadow-[3px_3px_0px_#111111] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#111111]",
+      "bg-[#D7C678] text-[#1F2F1F] border-2 border-[#1F2F1F]",
+      "shadow-[3px_3px_0px_#1F2F1F] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[2px_2px_0px_#1F2F1F]",
       "active:scale-[0.98] transition-all",
     ].join(" "),
     line: [
