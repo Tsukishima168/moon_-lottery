@@ -14,13 +14,13 @@ import {
   PASSPORT_LOGIN_POPUP_BLOCKED_MESSAGE,
   PASSPORT_LOGIN_POPUP_CLOSED_MESSAGE,
 } from './src/lib/authStorage';
-import { trackUtmLanding, trackOutboundClick, buildFromUrl } from './src/lib/crossSiteTracking';
+import { trackUtmLanding, trackOutboundClick, buildFromUrl, safeGaParams } from './src/lib/crossSiteTracking';
 import { resolveEntryFrom, syncAttributionFromUrl } from './src/lib/attribution';
 import { KiwimuToaster, kiwimuToast } from '@/components/kiwimu';
 
 const trackGtagEvent = (eventName: string, params: Record<string, unknown> = {}) => {
   if (typeof window !== 'undefined' && (window as any).gtag) {
-    (window as any).gtag('event', eventName, { site_id: 'gacha', ...params });
+    (window as any).gtag('event', eventName, { site_id: 'gacha', ...safeGaParams(params) });
   }
 };
 
