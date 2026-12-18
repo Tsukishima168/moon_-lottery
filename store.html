@@ -7,6 +7,44 @@
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>月島每日一抽｜月島甜點</title>
+  <!-- GA4（2026-12-18）：店內扭蛋 QR 掃進來的 /store 與 /store/rules 才送 page_view。
+       /store/r（兌換頁，網址 # 後面是兌換碼）與 /store/staff（店員頁）一律不載入 GA。
+       page_location 只送「網域＋路徑＋utm_*」，不送其他參數；不送手機、生日或抽獎紀錄。 -->
+  <script>
+    (function () {
+      var host = location.hostname;
+      var path = location.pathname.replace(/\/+$/, '') || '/';
+      var isProd = host === 'kiwimu.com' || host.slice(-11) === '.kiwimu.com';
+      if (!isProd || (path !== '/store' && path !== '/store/rules')) return;
+      var gaId = 'G-DM6F27KL8B';
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + gaId;
+      document.head.appendChild(s);
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { window.dataLayer.push(arguments); }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      var params = new URLSearchParams(location.search);
+      var pageLocation = new URL(location.origin + path);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (key) {
+        var value = params.get(key);
+        if (value) pageLocation.searchParams.set(key, value.slice(0, 100));
+      });
+      try {
+        var attrMatch = /(?:^|; )kw_attr=([^;]*)/.exec(document.cookie);
+        var mbti = attrMatch ? JSON.parse(decodeURIComponent(attrMatch[1])).mbti : '';
+        if (typeof mbti === 'string' && /^[EI][NS][TF][JP](-[AT])?$/.test(mbti)) gtag('set', 'user_properties', { mbti_type: mbti.slice(0, 4), mbti_variant: mbti });
+      } catch (e) { /* cookie 讀不到就略過 */ }
+      try {
+        var internalFlag = params.get('kw_internal');
+        if (internalFlag === '1') document.cookie = 'kw_internal=1; domain=.kiwimu.com; path=/; max-age=63072000; SameSite=Lax; Secure';
+        if (internalFlag === '0') document.cookie = 'kw_internal=; domain=.kiwimu.com; path=/; max-age=0; SameSite=Lax; Secure';
+        if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
+      } catch (e) { /* 標記失敗不影響追蹤 */ }
+      gtag('config', gaId, { send_page_view: true, page_location: pageLocation.toString(), page_title: document.title, site_id: 'gacha_store' });
+    })();
+  </script>
 </head>
 <body>
   <main id="store"></main>
