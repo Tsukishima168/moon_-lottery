@@ -6,6 +6,7 @@ import { WHEEL_PRIZES, WHEEL_CONFIG, drawPrize, consumeFreeSpin, grantFreeSpin, 
 import { getPointsBalance, addPoints, deductPoints } from '../../pointsSystem';
 import { sharePullToLine } from '../lib/liffShare';
 import { GreenDialog } from './gacha/GreenDialog';
+import { safeGaParams } from '../lib/crossSiteTracking';
 
 const DISPENSE_MS = 2600;
 // 「獎品與機率一覽」只調整顯示順序：積分獎品依點數由小到大，其餘維持原本順序（Array.sort 為穩定排序）。
@@ -14,7 +15,7 @@ const PRIZES_FOR_DISPLAY = [...WHEEL_PRIZES].sort((a, b) =>
   (a.type === 'points' ? 0 : 1) - (b.type === 'points' ? 0 : 1) || (a.type === 'points' ? a.value - b.value : 0));
 const trackGtagEvent = (eventName: string, params: Record<string, unknown> = {}) => {
   if (typeof window !== 'undefined' && (window as any).gtag) {
-    (window as any).gtag('event', eventName, { site_id: 'gacha', ...params });
+    (window as any).gtag('event', eventName, { site_id: 'gacha', ...safeGaParams(params) });
   }
 };
 function hasSavedFreeSpin(): boolean {
