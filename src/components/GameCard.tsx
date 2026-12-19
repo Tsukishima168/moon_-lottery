@@ -33,7 +33,7 @@ const GameCard: React.FC<GameCardProps> = ({
   ctaLabel,
   ctaDisabled = false,
   ctaDisabledLabel,
-  accentColor = 'bg-[#D4FF00]',
+  accentColor = 'bg-[#D7C678]',
   onClick,
 }) => {
   return (
