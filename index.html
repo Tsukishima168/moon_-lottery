@@ -98,7 +98,8 @@
           "@type": ["Bakery", "CafeOrCoffeeShop"],
           "@id": "https://map.kiwimu.com/#moonmoon",
           "name": "Moon Moon 月島甜點",
-          "alternateName": ["月島甜點店", "MOON MOON"],
+          "alternateName": ["MOON MOON DESSERT 月島甜點咖啡店", "月島甜點店", "MOON MOON"],
+          "telephone": "+886-6-247-5468",
           "description": "位於台南市安南區本原街一段97巷168號的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。",
           "url": "https://map.kiwimu.com/",
           "address": {
@@ -180,6 +181,36 @@
               "@type": "ViewAction",
               "name": "查看 Passport 護照紀錄",
               "target": "https://passport.kiwimu.com/"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://gacha.kiwimu.com/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "月島遊戲中心是什麼？",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Kiwimu 每日搖珠與幸運轉盤小遊戲，每天免費搖珠一次，不需要登入。"
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "遊戲點數可以換什麼？",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "實體兌換目前尚未開放，開放時將於站內與會員護照公告。"
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "點數和 Kiwimu Passport 會員護照通用嗎？",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "目前分開計算；遊戲積分保留在目前使用的瀏覽器本機，會員集章與積分請登入 passport.kiwimu.com 查詢。"
+              }
             }
           ]
         }
@@ -284,9 +315,18 @@
       <main style="max-width:38rem;margin:8vh auto;padding:1.5rem;line-height:1.8">
         <h1>月島甜點遊戲中心</h1>
         <p>每天免費搖珠一次，不用登入。想試試幸運轉盤，可以使用這台裝置上的遊戲積分。請啟用 JavaScript 開始遊戲。</p>
-        <h2>遊戲積分可以兌換甜點嗎？</h2>
-        <p>目前尚未開放實體兌換。遊戲積分存在這個瀏覽器，會員積分請登入<a href="https://passport.kiwimu.com/">會員護照</a>查詢。</p>
-        <p>也可以試試<a href="https://kiwimu.com/explore">5 題快速人格測驗</a>，或瀏覽<a href="https://map.kiwimu.com/menu">月島甜點菜單</a>。</p>
+        <section aria-label="常見問題">
+          <h2>常見問題</h2>
+          <dl>
+            <dt><strong>月島遊戲中心是什麼？</strong></dt>
+            <dd>Kiwimu 每日搖珠與幸運轉盤小遊戲，每天免費搖珠一次，不需要登入。</dd>
+            <dt><strong>遊戲點數可以換什麼？</strong></dt>
+            <dd>實體兌換目前尚未開放，開放時將於站內與會員護照公告。</dd>
+            <dt><strong>點數和 Kiwimu Passport 會員護照通用嗎？</strong></dt>
+            <dd>目前分開計算；遊戲積分保留在目前使用的瀏覽器本機，會員集章與積分請登入<a href="https://passport.kiwimu.com/">會員護照</a>查詢。</dd>
+          </dl>
+        </section>
+        <p>也可以試試<a href="https://kiwimu.com/explore">5 題快速人格測驗</a>，或瀏覽<a href="https://map.kiwimu.com/menu">月島甜點菜單</a>與<a href="https://shop.kiwimu.com/">線上預訂商店</a>。</p>
       </main>
     </div>
 
