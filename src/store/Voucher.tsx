@@ -79,8 +79,10 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
     ) : (
       <p role="status">正在確認獎項…</p>
     )
-  const expired = ticket.expires_on && today() > ticket.expires_on
-  const early = ticket.redeem_from && today() < ticket.redeem_from
+  const day = today()
+  const expired = ticket.expires_on && day > ticket.expires_on
+  const early = ticket.redeem_from && day < ticket.redeem_from
+  const startsTomorrow = ticket.redeem_from && Date.parse(ticket.redeem_from) - Date.parse(day) === 86_400_000
   return (
     <>
       <article className="ticket">
@@ -107,7 +109,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                   : ticket.prize_id === 'basque'
                     ? '請提前 3 天預約取貨'
                     : early
-                      ? '下次來店可兌換'
+                      ? (startsTomorrow ? '明天起可兌換' : `${ticket.redeem_from} 起可兌換`)
                       : '現在可兌換'}
             </h2>
             {ticket.prize_id === 'basque' && !ticket.redeemed && !expired && (
@@ -137,7 +139,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         early ? (
           <>
             <p>
-              下次來店使用（{ticket.redeem_from} 起 30 天內）。關閉頁面前，請先複製兌換連結存到 LINE 或記事本，勿轉傳。
+              下次來店使用，請於 {ticket.expires_on} 前（含當日）兌換。關閉頁面前，請先複製兌換連結存到 LINE 或記事本，勿轉傳。
             </p>
             <button
               className="primary"
