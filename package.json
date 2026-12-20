@@ -3,8 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "test": "node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs && node scripts/test-store-api.mjs && node scripts/test-ga-reserved-keys.mjs",
     "dev": "vite",
+    "dev:store": "node scripts/store-dev-env.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test:economy": "vitest run src/lib/economy.test.ts wheelService.test.ts"
@@ -23,6 +28,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^12.34.0",
     "lucide-react": "^0.564.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "sonner": "^2.0.7",
@@ -31,6 +37,7 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^26.1.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.0",

@@ -1,0 +1,519 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ArrowRight, Moon, RotateCw } from 'lucide-react'
+import {
+  api,
+  HOURS,
+  instructions,
+  StoreError,
+  ticketUrl,
+  today,
+  type Campaign,
+  type Ticket,
+} from './api'
+import { PrizeArt, prizeImage } from './PrizeArt'
+import { Machine } from './Machine'
+import { Staff } from './Staff'
+import { Voucher } from './Voucher'
+import rules from './rules.json'
+import './store.css'
+
+const route = location.pathname.replace(/\/$/, '')
+const pendingKey = 'tsuki.draw.pending'
+const lastKey = 'tsuki.draw.last'
+
+function Privacy() {
+  return (
+    <details>
+      <summary>個人資料告知事項</summary>
+      <ol>
+        {rules.privacy.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ol>
+    </details>
+  )
+}
+
+function Rules({ campaign }: { campaign: Campaign }) {
+  return (
+    <>
+      <h1>活動玩法</h1>
+      <p>
+        {campaign.starts_on} ～ {campaign.ends_on}，限營業時間（{HOURS}）
+      </p>
+      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00；其餘特別店休或營業異動以門市與 Instagram 公告為準。</p>
+      <ol>
+        {rules.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <h2>獎項與機率</h2>
+      {campaign.prizes.map((p) => (
+        <div className="row prize-row" key={p.id}>
+          <PrizeArt id={p.id} />
+          <span>
+            {p.label}
+            <small>
+              {p.limit &&
+                (p.limit.per === 'week' ? '每週' : '每天') +
+                  p.limit.max +
+                  ' 個 · '}
+              {instructions[p.id]}
+            </small>
+          </span>
+          <b>{p.percent}%</b>
+        </div>
+      ))}
+      <p>
+        大獎或二獎達到數量上限後，再抽中會改為三獎。「每週」從週一算到週日。
+      </p>
+      <h2>額外好禮</h2>
+      {rules.extra.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+      <h2>期末抽獎</h2>
+      <p>2027/2/20（六）19:30，在月島 Instagram 直播</p>
+      {rules.finalDraw.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+      <details>
+        <summary>活動須知</summary>
+        <ol>
+          {rules.notes.map((text) => (
+            <li key={text}>{text}</li>
+          ))}
+        </ol>
+      </details>
+      <Privacy />
+      <a className="primary" href="/store">
+        回活動頁
+      </a>
+    </>
+  )
+}
+
+function DrawProgress({ step }: { step: 0 | 1 | 2 }) {
+  return (
+    <ol className="draw-progress" aria-label="參加進度">
+      {['填寫資料', '到店驗證', '查看結果'].map((label, index) => (
+        <li key={label} aria-current={index === step ? 'step' : undefined}>
+          {label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Draw({ first, back }: { first: boolean; back: () => void }) {
+  const [birthday, setBirthday] = useState('')
+  const [staff, setStaff] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const formRef = useRef<HTMLFormElement>(null)
+  const [won, setWon] = useState<Ticket>()
+  const [revealed, setRevealed] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [staff, won, revealed])
+  const finish = useCallback(() => setRevealed(true), [])
+  const date = today()
+  const minor = birthday > String(Number(date.slice(0, 4)) - 18) + date.slice(4)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setError('')
+    if (!staff) {
+      setStaff(true)
+      return
+    }
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const code = form.elements.namedItem('code') as HTMLInputElement
+    code.value = ''
+    setBusy(true)
+    let fresh = false
+    try {
+      // 保留未確認的請求編號。輸錯手機後仍能以原號碼重試。
+      const saved = sessionStorage.getItem(pendingKey)
+      const request_id = saved || crypto.randomUUID()
+      fresh = !saved
+      sessionStorage.setItem(pendingKey, request_id)
+      const result = await api<Ticket>('draw', {
+        request_id,
+        phone: fields.get('phone'),
+        code: fields.get('code'),
+        line_bonus: fields.has('bonus'),
+        profile: first
+          ? {
+              name: fields.get('name'),
+              birthday,
+              consent: fields.has('consent'),
+              marketing: fields.has('marketing'),
+              guardian: fields.has('guardian'),
+            }
+          : undefined,
+      })
+      try {
+        sessionStorage.setItem(lastKey, result.play_id)
+        sessionStorage.removeItem(pendingKey)
+      } catch {
+        location.replace(ticketUrl(result.play_id))
+        return
+      }
+      // 網址接下來會帶兌換碼：先停用這一頁的 GA，避免自動瀏覽事件把它送出去。
+      Object.assign(window, { 'ga-disable-G-DM6F27KL8B': true })
+      history.replaceState(null, '', ticketUrl(result.play_id))
+      setWon(result)
+      window.scrollTo(0, 0)
+    } catch (err) {
+      setBusy(false)
+      // 全新的請求被明確拒絕＝沒抽成，不用留編號；接續斷線的請求則一律保留。
+      if (fresh && err instanceof StoreError && err.rejected)
+        sessionStorage.removeItem(pendingKey)
+      setError(
+        err instanceof StoreError ? err.message : '請允許瀏覽器暫存後再試。',
+      )
+      if (
+        err instanceof StoreError &&
+        [
+          'profile_required',
+          'bad_profile',
+          'bad_phone',
+          'guardian_required',
+        ].includes(err.code)
+      )
+        setStaff(false)
+    }
+  }
+  if (won && revealed)
+    return (
+      <>
+        <DrawProgress step={2} />
+        <Voucher id={won.play_id} initial={won} />
+      </>
+    )
+  if (won)
+    return (
+      <>
+        <Machine onFinish={finish} prize={prizeImage(won.prize_id)} />
+        <button onClick={finish}>直接看結果</button>
+      </>
+    )
+  return (
+    <form ref={formRef} onSubmit={submit} autoComplete="off">
+      <DrawProgress step={staff ? 1 : 0} />
+      <h1 ref={heading} tabIndex={-1}>{staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
+      <div hidden={staff}>
+        <label>
+          手機號碼
+          <input
+            name="phone"
+            type="tel"
+            autoComplete="tel"
+            placeholder="09 00 000 000"
+            required
+            maxLength={24}
+          />
+        </label>
+        {first && (
+          <>
+            <label>
+              姓名
+              <input name="name" required maxLength={50} />
+            </label>
+            <label>
+              生日
+              <input
+                type="date"
+                value={birthday}
+                onChange={(e) => setBirthday(e.target.value)}
+                min="1900-01-01"
+                max={date}
+                required
+              />
+            </label>
+            <Privacy />
+            <label>
+              <input type="checkbox" name="consent" required />
+              我已閱讀《個人資料告知事項》，同意月島甜點使用我的姓名、手機、生日與參加紀錄，辦理本次扭蛋、期末抽獎、生日禮與兌獎。
+            </label>
+            <label>
+              <input type="checkbox" name="marketing" />
+              （可不勾）我願意收到月島的新品、生日優惠與活動通知，並同意月島把我在月島各網站的訂單、測驗和瀏覽紀錄整合，用來了解我的喜好。可以隨時取消。
+            </label>
+            {minor && (
+              <label>
+                <input name="guardian" type="checkbox" required />
+                我已取得法定代理人同意。
+              </label>
+            )}
+            <a
+              href="https://line.me/R/ti/p/@kiwimu"
+              target="_blank"
+              rel="noreferrer"
+            >
+              加入月島 LINE@（選填）
+            </a>
+          </>
+        )}
+      </div>
+      {staff && (
+        <>
+          <Machine
+            busy={busy}
+            onTurn={() => formRef.current?.requestSubmit()}
+          />
+          <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。</p>
+          {first && (
+            <label>
+              <input type="checkbox" name="bonus" />
+              我已加入月島 LINE@，也給店員看過了，首抽加送一張摸彩券
+            </label>
+          )}
+          <label>
+            今日驗證碼
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              placeholder="6 位數字"
+              autoComplete="off"
+              name="code"
+              required
+              maxLength={6}
+            />
+          </label>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy} className="primary">
+        {busy ? '正在確認結果…' : staff ? '轉扭蛋' : '下一步'}
+        {staff ? <RotateCw /> : <ArrowRight />}
+      </button>
+      <button
+        disabled={busy}
+        type="button"
+        onClick={() => {
+          setError('')
+          staff ? setStaff(false) : back()
+        }}
+      >
+        上一步
+      </button>
+    </form>
+  )
+}
+
+function Activity() {
+  const [campaign, setCampaign] = useState<Campaign>()
+  const [error, setError] = useState('')
+  const [mode, setMode] = useState<'first' | 'return'>()
+  useEffect(() => {
+    api<Campaign>('event')
+      .then(setCampaign)
+      .catch((err) => setError(err.message))
+  }, [])
+  if (error)
+    return (
+      <>
+        <p role="alert">{error}</p>
+        <button onClick={() => location.reload()}>重新整理</button>
+      </>
+    )
+  if (!campaign) return <p role="status">讀取活動中…</p>
+  let last, pending
+  try {
+    last = sessionStorage.getItem(lastKey)
+    pending = sessionStorage.getItem(pendingKey)
+  } catch {
+    /* submit handles blocked storage */
+  }
+  if (campaign.status === 'unavailable' && route === '/store/rules')
+    return (
+      <>
+        <h1>來店扭蛋怎麼玩？</h1>
+        <p>活動尚未開始。開放後，這裡會列出活動日期、獎項與機率。</p>
+        <ol>
+          {rules.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <h2>需要登入嗎？</h2>
+        <p>不需要登入 Passport。是否加入 LINE 或同意行銷，都不影響一般抽獎資格。</p>
+        <Privacy />
+        <a className="primary" href="/store">回活動頁</a>
+        <a href="https://map.kiwimu.com/menu">先看看甜點目錄</a>
+      </>
+    )
+  if (campaign.status === 'unavailable')
+    return (
+      <section className="campaign">
+        <Machine />
+        <div className="intro">
+          <h1>月島每日一抽</h1>
+          <h2>活動尚未開始</h2>
+          <p>活動開放後，這裡會公布日期、獎項和參加方式。</p>
+          {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
+          <button onClick={() => location.reload()}>重新確認活動狀態</button>
+        </div>
+      </section>
+    )
+  if (route === '/store/rules') return <Rules campaign={campaign} />
+  if (mode)
+    return <Draw first={mode === 'first'} back={() => setMode(undefined)} />
+  return (
+    <>
+      <section className="campaign">
+        <Machine />
+        <div className="intro">
+          <h1>月島每日一抽</h1>
+          <div className="dates">
+            {campaign.starts_on.replaceAll('-', '.')} —{' '}
+            {(campaign.starts_on.slice(0, 4) === campaign.ends_on.slice(0, 4)
+              ? campaign.ends_on.slice(5)
+              : campaign.ends_on).replaceAll('-', '.')}
+          </div>
+          {pending && (
+            <p role="alert">
+              上次抽獎尚未確認。請用原手機號碼繼續，並輸入今天的驗證碼。
+            </p>
+          )}
+          {campaign.status === 'open' ? (
+            <>
+              <p>
+                當天消費或取貨，不限金額，每人每天一次。
+                <br />
+                抽甜點、飲品優惠，還有機會帶走千層蛋糕。
+              </p>
+              <button className="primary" onClick={() => setMode('first')}>
+                第一次參加（填姓名與生日） <ArrowRight />
+              </button>
+              <button onClick={() => setMode('return')}>
+                我參加過（只輸手機）
+              </button>
+            </>
+          ) : (
+            <h2>
+              {
+                {
+                  upcoming: '活動尚未開始',
+                  closed: '目前非營業時間',
+                  ended: '本期抽獎已結束',
+                }[campaign.status]
+              }
+            </h2>
+          )}
+          {campaign.status !== 'open' && campaign.status !== 'ended' && (
+            <p>
+              營業時間：
+              {HOURS.split('、').map((line) => <span key={line} style={{ display: 'block' }}>{line}</span>)}
+              每週一與公告店休日不開放。
+            </p>
+          )}
+          {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
+          {import.meta.env.DEV && <Preview prizes={campaign.prizes} />}
+        </div>
+      </section>
+    </>
+  )
+}
+function Preview({ prizes }: { prizes: Campaign['prizes'] }) {
+  const [selected, setSelected] = useState('pudding')
+  const prize = prizes.find((p) => p.id === selected) ?? prizes[0]
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [step, setStep] = useState<'idle' | 'ready' | 'rolling' | 'done'>(
+    'idle',
+  )
+  const finish = useCallback(() => setStep('done'), [])
+  function start() {
+    setStep('ready')
+    dialog.current?.showModal()
+  }
+  if (!prize) return null
+  return (
+    <>
+      <button className="demo-link" onClick={start}>
+        本機試玩動畫 · 日期與獎項為測試資料
+      </button>
+      <dialog
+        ref={dialog}
+        className="demo"
+        aria-label="本機試玩"
+        onClose={() => setStep('idle')}
+      >
+        {step === 'ready' && (
+          <>
+            <Machine onTurn={() => setStep('rolling')} />
+            <label>
+              預覽獎項
+              <select
+                value={prize.id}
+                onChange={(e) => setSelected(e.target.value)}
+              >
+                {prizes.map((item) => (
+                  <option value={item.id} key={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="primary" onClick={() => setStep('rolling')}>
+              轉扭蛋
+            </button>
+          </>
+        )}
+        {step === 'rolling' && (
+          <Machine prize={prizeImage(prize.id)} onFinish={finish} />
+        )}
+        {step === 'done' && (
+          <article className="ticket" role="status">
+            <PrizeArt id={prize.id} />
+            <small>試玩結果 · 僅供預覽</small>
+            <h1>{prize.label}</h1>
+            <p>{instructions[prize.id]}</p>
+            <button
+              className="primary"
+              autoFocus
+              onClick={() => setStep('ready')}
+            >
+              再玩一次
+            </button>
+          </article>
+        )}
+        <button onClick={() => dialog.current?.close()}>結束試玩</button>
+      </dialog>
+    </>
+  )
+}
+function App() {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const update = () => setHash(location.hash)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  return (
+    <>
+      <header>
+        <a href="/store">
+          <Moon size={21} />
+          月島甜點
+        </a>
+        {route === '/store/rules' ? (
+          <a href="/store">回活動頁</a>
+        ) : route !== '/store/staff' && <a href="/store/rules">玩法與規則</a>}
+      </header>
+      {route === '/store/staff' ? (
+        <Staff />
+      ) : route === '/store/r' ? (
+        <Voucher key={hash} id={hash.slice(1)} />
+      ) : (
+        <Activity />
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('store')!).render(<App />)

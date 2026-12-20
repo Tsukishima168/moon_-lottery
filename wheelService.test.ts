@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presentWheelPrize } from './wheelService';
+import { presentWheelPrize } from './wheelPresentation';
 
 describe('wheel presentation map', () => {
   it('uses server reward points without computing an economic result', () => {

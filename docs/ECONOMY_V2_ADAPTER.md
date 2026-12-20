@@ -1,3 +1,4 @@
+> 2026-12-20：下文為候選 RPC 設計。正式會員餘額讀取 profiles.points，遊戲仍使用本機積分，不會自動兌入會員帳戶。
 # Gacha Economy v2 Adapter
 
 Gacha 不再擁有點數、抽獎機率、每日限制或發獎權威。前端只會以已登入的 Supabase session 呼叫 canonical RPC，並呈現伺服器已提交的結果。

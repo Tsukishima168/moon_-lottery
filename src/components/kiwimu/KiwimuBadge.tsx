@@ -16,7 +16,7 @@ function KiwimuBadge({
   ...props
 }: KiwimuBadgeProps) {
   const variantClasses = {
-    free: "bg-[#D4FF00] text-[#111111] border-[#111111]",
+    free: "bg-[#D7C678] text-[#1F2F1F] border-[#1F2F1F]",
     done: "bg-[#E5E5E5] text-[#666666] border-[#111111]",
     new: "bg-[#111111] text-[#F4F4F0] border-[#111111]",
     rare: "bg-[#FFFDF7] text-[#111111] border-[#111111]",

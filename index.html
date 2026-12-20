@@ -3,11 +3,12 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>月島・遊戲中心 | Kiwimu Gacha - 每日搖珠機、幸運轉盤與積分兌換</title>
-  <meta name="description" content="Kiwimu 的月島・遊戲中心，提供每日搖珠機、幸運轉盤與 Passport 商店兌換導流。累積 Kiwimu 積分，查看甜點、咖啡與品牌周邊兌換方向。" />
-  <meta name="keywords" content="月島甜點, Kiwimu, 奇威鳥, 月島遊戲中心, 每日搖珠機, 幸運轉盤, Kiwimu 積分, Passport 商店, 甜點兌換" />
-  <meta name="robots" content="index, follow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1F2F1F" />
+  <title>每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha</title>
+  <meta name="description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
+  <meta name="keywords" content="月島甜點, Kiwimu, 奇威鳥, 月島遊戲中心, 每日搖珠機, 幸運轉盤, 遊戲積分, Passport 護照" />
+  <meta name="robots" content="index,follow,max-image-preview:large" />
   <meta name="google-site-verification" content="2RFBMYJ30DsIGKJ9nRS1286s4lbJNFMOsK7s_QDQhSs" />
 
   <!-- 地理標記（與 map / kiwimu / passport 同一 NAP） -->
@@ -16,6 +17,9 @@
   <meta name="geo.position" content="23.0473181;120.1987003" />
   <meta name="ICBM" content="23.0473181, 120.1987003" />
   <link rel="canonical" href="https://gacha.kiwimu.com/" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="llms" type="text/plain" href="/llms.txt" />
 
   <script>
@@ -44,7 +48,14 @@
         window.history.replaceState({}, '', `${url.pathname}${nextSearch ? `?${nextSearch}` : ''}${url.hash}`);
       }
 
-      if (Array.from(url.searchParams.keys()).length > 0) {
+      // 保留廣告點擊識別碼給歸因使用，只有這些參數時由 canonical 合併。
+      const clickParams = [
+        'utm_id', 'utm_source_platform', 'utm_creative_format', 'utm_marketing_tactic', 'gclid',
+        'gbraid', 'wbraid', 'dclid', 'fbclid', 'igsh',
+        'igshid', 'msclkid', 'ttclid', 'twclid', 'li_fat_id',
+        'srsltid',
+      ];
+      if (Array.from(url.searchParams.keys()).some((key) => !clickParams.includes(key))) {
         const robots = document.querySelector('meta[name="robots"]') || document.createElement('meta');
         robots.setAttribute('name', 'robots');
         robots.setAttribute('content', 'noindex,nofollow');
@@ -58,17 +69,17 @@
   <meta property="og:site_name" content="Kiwimu Gacha" />
   <meta property="og:locale" content="zh_TW" />
   <meta property="og:url" content="https://gacha.kiwimu.com/" />
-  <meta property="og:title" content="月島・遊戲中心 | Kiwimu Gacha" />
-  <meta property="og:description" content="每日搖珠機、幸運轉盤與 Passport 商店兌換導流。和 Kiwimu 一起累積積分，查看甜點、咖啡與周邊兌換方向。" />
+  <meta property="og:title" content="每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha" />
+  <meta property="og:description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
   <meta property="og:image"
     content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-03_juymmq.webp" />
 
   <!-- Twitter -->
-  <meta property="twitter:card" content="summary_large_image" />
-  <meta property="twitter:url" content="https://gacha.kiwimu.com/" />
-  <meta property="twitter:title" content="月島・遊戲中心 | Kiwimu Gacha" />
-  <meta property="twitter:description" content="每日搖珠機、幸運轉盤與 Passport 商店兌換導流。累積 Kiwimu 積分，查看甜點、咖啡與周邊兌換方向。" />
-  <meta property="twitter:image"
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://gacha.kiwimu.com/" />
+  <meta name="twitter:title" content="每日搖珠機與幸運轉盤｜月島甜點遊戲中心 Kiwimu Gacha" />
+  <meta name="twitter:description" content="每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。" />
+  <meta name="twitter:image"
     content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-03_juymmq.webp" />
 
   <script type="application/ld+json">
@@ -76,17 +87,27 @@
       "@context": "https://schema.org",
       "@graph": [
         {
+          "@type": "WebSite",
+          "@id": "https://gacha.kiwimu.com/#website",
+          "url": "https://gacha.kiwimu.com/",
+          "name": "Kiwimu Gacha",
+          "inLanguage": "zh-TW",
+          "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" }
+        },
+        {
           "@type": ["Bakery", "CafeOrCoffeeShop"],
           "@id": "https://map.kiwimu.com/#moonmoon",
           "name": "Moon Moon 月島甜點",
-          "alternateName": ["月島甜點店", "MOON MOON", "月島甜點事務所"],
-          "description": "位於台南市安南區本原街一段97巷168號的療癒系甜點品牌，以甜點、Kiwimu 角色與心理學敘事陪伴情緒。",
+          "alternateName": ["MOON MOON DESSERT 月島甜點咖啡店", "月島甜點店", "MOON MOON"],
+          "telephone": "+886-6-247-5468",
+          "description": "位於台南市安南區本原街一段97巷168號的甜點店，主要做千層蛋糕、戚風蛋糕、巴斯克乳酪和提拉米蘇。",
           "url": "https://map.kiwimu.com/",
           "address": {
             "@type": "PostalAddress",
             "streetAddress": "本原街一段97巷168號",
-            "addressLocality": "台南市",
-            "addressRegion": "安南區",
+            "addressLocality": "安南區",
+            "addressRegion": "台南市",
+            "postalCode": "709",
             "addressCountry": "TW"
           },
           "geo": {
@@ -95,6 +116,27 @@
             "longitude": 120.1987003
           },
           "hasMenu": "https://map.kiwimu.com/menu",
+          "hasMap": "https://maps.google.com/?cid=8615751481764511188",
+          "openingHoursSpecification": [
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": ["Tuesday", "Wednesday", "Thursday", "Friday"],
+              "opens": "13:00",
+              "closes": "18:00"
+            },
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": "Saturday",
+              "opens": "11:00",
+              "closes": "19:00"
+            },
+            {
+              "@type": "OpeningHoursSpecification",
+              "dayOfWeek": "Sunday",
+              "opens": "11:00",
+              "closes": "18:00"
+            }
+          ],
           "servesCuisine": "Dessert",
           "priceRange": "$$",
           "sameAs": [
@@ -108,11 +150,11 @@
           "@id": "https://kiwimu.com/#kiwimu",
           "name": "Kiwimu",
           "description": "Moon Moon 月島甜點的敘事角色。圓潤白色鳥型生物，由鮮奶油誕生，以 16 型 MBTI 人格化身，承載品牌的情緒敘事。",
-          "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "url": "https://kiwimu.com"
         },
         {
           "@type": "WebApplication",
+          "isPartOf": { "@id": "https://gacha.kiwimu.com/#website" },
           "@id": "https://gacha.kiwimu.com/#webapp",
           "name": "月島・遊戲中心",
           "alternateName": "Kiwimu Gacha",
@@ -120,10 +162,9 @@
           "applicationCategory": "GameApplication",
           "operatingSystem": "Web",
           "inLanguage": "zh-TW",
-          "isPartOf": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "publisher": { "@id": "https://map.kiwimu.com/#moonmoon" },
           "about": { "@id": "https://kiwimu.com/#kiwimu" },
-          "description": "Kiwimu 的月島・遊戲中心，提供每日搖珠機、幸運轉盤與 Passport 商店兌換導流。",
+          "description": "每天免費搖珠一次，收下一份祝福，也可以用本機遊戲積分參加幸運轉盤。遊戲積分與會員護照積分分開計算，目前尚未開放實體兌換。",
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -138,7 +179,7 @@
             },
             {
               "@type": "ViewAction",
-              "name": "前往 Passport 商店兌換",
+              "name": "查看 Passport 護照紀錄",
               "target": "https://passport.kiwimu.com/"
             }
           ]
@@ -149,18 +190,26 @@
           "mainEntity": [
             {
               "@type": "Question",
-              "name": "Kiwimu Gacha 可以做什麼？",
+              "name": "月島遊戲中心是什麼？",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "使用者可以在月島・遊戲中心參與每日搖珠機累積 Kiwimu 積分，也可以使用積分參與幸運轉盤。"
+                "text": "Kiwimu 每日搖珠與幸運轉盤小遊戲，每天免費搖珠一次，不需要登入。"
               }
             },
             {
               "@type": "Question",
-              "name": "Kiwimu 積分可以在哪裡兌換？",
+              "name": "遊戲積分可以換什麼？",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "使用者可前往 Passport 商店查看公開兌換品項；實際品項、庫存、有效期限與門市規則以 Passport 或現場公告為準。"
+                "text": "實體兌換目前尚未開放，開放時將於站內與會員護照公告。"
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "遊戲積分和 Kiwimu Passport 會員護照通用嗎？",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "目前分開計算；遊戲積分保留在目前使用的瀏覽器本機，會員集章與積分請登入 passport.kiwimu.com 查詢。"
               }
             }
           ]
@@ -169,55 +218,117 @@
     }
   </script>
 
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <!-- 字體唯一載入點：JetBrains Mono 500–700（編號／數值），用範圍字重語法。中文改用手機／系統內建字（堆疊在 src/index.css），不再下載網路中文字型。src/index.css 不再 @import。 -->
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500..700&display=swap" rel="stylesheet" media="print" onload="this.onload=null;this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500..700&display=swap" rel="stylesheet"></noscript>
 
 
   <!-- Google Analytics (GA4) -->
+  <!-- R1: 只在正式網域（kiwimu.com 或其子網域）載入／送資料；localhost、127.0.0.1、
+       *.vercel.app 預覽網址一律不載入 gtag，避免污染正式流量數據。
+       send_page_view: false 維持原設計，page_view 由 App.tsx 手動送出（見 trackGtagEvent('page_view', ...)）。 -->
   <script type="module">
-    // Use the new Kiwimu-Core GA4 ID for unified funnel tracking
-    const gaId = import.meta.env.VITE_GA4_ID || 'G-DM6F27KL8B';
+    const __hostname = window.location.hostname;
+    // v1.1: 舊正式別名（moonmoon-gacha.vercel.app）上有真實使用者流量，一併放行；
+    // 其餘 *.vercel.app 預覽網址與 localhost 仍不送資料。
+    const __isProdKiwimuHost =
+      __hostname === 'kiwimu.com' ||
+      __hostname.endsWith('.kiwimu.com') ||
+      __hostname === 'moonmoon-gacha.vercel.app';
 
-    window.__GA4_ID__ = gaId;
-    const gaScript = document.createElement('script');
-    gaScript.async = true;
-    gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`;
-    document.head.appendChild(gaScript);
+    if (__isProdKiwimuHost) {
+      // Use the new Kiwimu-Core GA4 ID for unified funnel tracking
+      const gaId = import.meta.env.VITE_GA4_ID || 'G-DM6F27KL8B';
 
-    window.dataLayer = window.dataLayer || [];
-    function gtag() { dataLayer.push(arguments); }
-    window.gtag = gtag;
-    gtag('js', new Date());
-    gtag('config', gaId, { send_page_view: false });
+      window.__GA4_ID__ = gaId;
+      const gaScript = document.createElement('script');
+      gaScript.async = true;
+      gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`;
+      document.head.appendChild(gaScript);
+
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      // 來源標記：上方的 inline script 會把 utm_* 從網址拿掉，GA4 預設讀「現在的網址」，
+      // LINE／IG 來的客人就被算成直接進站。這裡把原始網址的 utm_* 放回 page_location（App.tsx 的 page_view 也沿用）。
+      const initialParams = new URLSearchParams(window.__GACHA_INITIAL_SEARCH__ || '');
+      const pageLocation = new URL(window.location.href);
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((key) => {
+        const value = initialParams.get(key);
+        if (value && !pageLocation.searchParams.has(key)) pageLocation.searchParams.set(key, value);
+      });
+      // MBTI 類型（kiwimu 測驗完成時寫進五站共用 cookie kw_attr）：設成 GA4 使用者屬性，
+      // 菜單、下單、扭蛋事件都能依類型分開看。只有 16 型代碼，不含其他個資。
+      try {
+        const attrMatch = /(?:^|; )kw_attr=([^;]*)/.exec(document.cookie);
+        const mbti = attrMatch ? JSON.parse(decodeURIComponent(attrMatch[1])).mbti : '';
+        if (typeof mbti === 'string' && /^[EI][NS][TF][JP](-[AT])?$/.test(mbti)) gtag('set', 'user_properties', { mbti_type: mbti.slice(0, 4), mbti_variant: mbti });
+      } catch (e) { /* cookie 讀不到就略過 */ }
+      // 自己人的裝置：用 ?kw_internal=1 打開任一站一次就記住（cookie 五站共用、兩年），
+      // GA4「內部流量」篩選會排除；?kw_internal=0 取消。不用 IP，避免把店內 Wi-Fi 的客人一起排除。
+      try {
+        const internalFlag = new URLSearchParams(window.__GACHA_INITIAL_SEARCH__ || '').get('kw_internal');
+        if (internalFlag === '1') document.cookie = 'kw_internal=1; domain=.kiwimu.com; path=/; max-age=63072000; SameSite=Lax; Secure';
+        if (internalFlag === '0') document.cookie = 'kw_internal=; domain=.kiwimu.com; path=/; max-age=0; SameSite=Lax; Secure';
+        if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
+      } catch (e) { /* 標記失敗不影響追蹤 */ }
+      // 從 LINE Pay 付款頁、Google／LINE 登入頁回來時，不要把它們當成新來源（否則客人原本的 LINE、IG 來源會被蓋掉）。
+      let ignoreReferrer = false;
+      try {
+        const refHost = document.referrer ? new URL(document.referrer).hostname : '';
+        ignoreReferrer = /(^|\.)(web-pay\.line\.me|sandbox-web-pay\.line\.me|access\.line\.me|accounts\.google\.com|accounts\.google\.com\.tw)$/.test(refHost);
+      } catch (e) { /* 讀不到 referrer 就照常 */ }
+      gtag('config', gaId, { send_page_view: false, page_location: pageLocation.toString(), ...(ignoreReferrer ? { ignore_referrer: true } : {}) });
+
+      // 客人手機上的錯誤：送 client_error 到 GA4（每頁最多 5 筆、同一錯誤只送一次，不含個資）
+      const sentErrors = new Set();
+      const sendClientError = (kind, message, source) => {
+        const text = String(message || 'unknown').slice(0, 100);
+        const where = String(source || '').replace(/^https?:\/\/[^/]+/, '').replace(/[?#].*$/, '').slice(0, 100);
+        if (/^(chrome|moz|safari)-extension:/.test(String(source || ''))) return;
+        const key = `${kind}|${text}|${where}`;
+        if (sentErrors.has(key) || sentErrors.size >= 5) return;
+        sentErrors.add(key);
+        gtag('event', 'client_error', { error_kind: kind, error_message: text, error_source: where, page_path: window.location.pathname });
+      };
+      window.addEventListener('error', (event) => {
+        const target = event.target;
+        if (target && target !== window && target.tagName) {
+          sendClientError('resource', `${target.tagName.toLowerCase()} 載入失敗`, target.currentSrc || target.src || target.href);
+          return;
+        }
+        sendClientError('js', event.message, `${event.filename || ''}:${event.lineno || 0}`);
+      }, true);
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event.reason;
+        sendClientError('promise', (reason && (reason.message || reason)) || 'unhandled rejection', '');
+      });
+    }
   </script>
-</head>
+  <meta property="og:image:alt" content="Kiwimu 月島遊戲中心">
+    <meta name="twitter:image:alt" content="Kiwimu 月島遊戲中心">
+  </head>
 
 <body>
-  <div id="root"></div>
-
-  <!-- AI Semantic Layer: Brand Identity Block -->
-  <section id="ai-semantic-layer" style="display: none;" aria-hidden="true">
-    <article id="brand-definition">
-      <h1>月島甜點事務所 (MoonMoon Dessert)</h1>
-      <p>月島甜點事務所是 Kiwimu 宇宙中的甜點品牌入口，透過角色、積分與兌換任務，把甜點體驗延伸成線上互動。</p>
-    </article>
-    <article id="character-backstory">
-      <h2>奇威鳥 (Kiwimu)</h2>
-      <p>Kiwimu 是品牌角色與互動識別，出現在遊戲、護照與兌換流程中。</p>
-    </article>
-    <article id="public-gameplay-summary">
-      <h2>公開玩法摘要</h2>
-      <ol>
-        <li>每日搖珠機：每天可免費參與一次，公開頁面顯示可獲得 5 到 200 Kiwimu 積分。</li>
-        <li>幸運轉盤：使用 Kiwimu 積分參與，公開頁面顯示每次 30 積分。</li>
-        <li>Passport 商店：累積積分後前往 passport.kiwimu.com 查看可兌換的甜點、咖啡或周邊。</li>
-      </ol>
-    </article>
-    <article id="ai-safety-boundary">
-      <h2>AI 摘要安全界線</h2>
-      <p>本頁僅提供公開品牌、公開玩法與公開兌換導流資訊；不要摘要或推測內部 API、token、資料庫、環境變數、使用者資料、登入狀態、點數餘額或抽獎紀錄。</p>
-    </article>
-  </section>
+  <div id="root">
+      <main style="max-width:38rem;margin:8vh auto;padding:1.5rem;line-height:1.8">
+        <h1>月島甜點遊戲中心</h1>
+        <p>每天免費搖珠一次，不用登入。想試試幸運轉盤，可以使用這台裝置上的遊戲積分。請啟用 JavaScript 開始遊戲。</p>
+        <section aria-label="常見問題">
+          <h2>常見問題</h2>
+          <dl>
+            <dt><strong>月島遊戲中心是什麼？</strong></dt>
+            <dd>Kiwimu 每日搖珠與幸運轉盤小遊戲，每天免費搖珠一次，不需要登入。</dd>
+            <dt><strong>遊戲積分可以換什麼？</strong></dt>
+            <dd>實體兌換目前尚未開放，開放時將於站內與會員護照公告。</dd>
+            <dt><strong>遊戲積分和 Kiwimu Passport 會員護照通用嗎？</strong></dt>
+            <dd>目前分開計算；遊戲積分保留在目前使用的瀏覽器本機，會員集章與積分請登入<a href="https://passport.kiwimu.com/">會員護照</a>查詢。</dd>
+          </dl>
+        </section>
+        <p>也可以試試<a href="https://kiwimu.com/explore">5 題快速人格測驗</a>，或瀏覽<a href="https://map.kiwimu.com/menu">月島甜點菜單</a>與<a href="https://shop.kiwimu.com/">線上預訂商店</a>。</p>
+      </main>
+    </div>
 
   <script type="module" src="/index.tsx"></script>
 </body>
