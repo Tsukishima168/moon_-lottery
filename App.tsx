@@ -279,11 +279,12 @@ export default function App() {
     // Load points balance
     setTotalPoints(getPointsBalance());
 
-    // Check if played today
-    const today = new Date().toLocaleDateString();
+    // Check if played today (use Asia/Taipei YYYY-MM-DD, fallback to legacy locale date so existing same-day spins stay locked)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+    const legacyToday = new Date().toLocaleDateString();
     const lastPlayed = safeStorageGet('moonmoon_gacha_last_played');
 
-    if (lastPlayed === today) {
+    if (lastPlayed === today || lastPlayed === legacyToday) {
       setIsPlayedToday(true);
       setTodayResultUnavailable(false);
       const savedResult = safeStorageGet('moonmoon_gacha_today_result');
@@ -436,8 +437,8 @@ export default function App() {
         event_label: selectedPrize.label,
       });
 
-      // Save today's result
-      const today = new Date().toLocaleDateString();
+      // Save today's result using Asia/Taipei date key
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
       safeStorageSet('moonmoon_gacha_last_played', today);
       safeStorageSet('moonmoon_gacha_today_result', JSON.stringify({
         prizeId: selectedPrize.id,
