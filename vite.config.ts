@@ -6,6 +6,23 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import type { Connect } from 'vite'
 
+// /store/rules 要有自己的標題與分享預覽。LINE／IG 爬蟲不執行 JS，只讀伺服器回傳的原始 HTML，
+// 所以在 build 時由 store.html 換掉 store-meta 區塊，另外輸出 store-rules.html（vercel.json 的 rewrite 指到它）。
+// 文案只用規則頁既有事實，不寫日期（日期由 API 提供）。
+const RULES_DESCRIPTION = '月島每日一抽玩法與規則：當天有消費或取貨，不限金額，每人每天一次。獎項與機率、期末抽獎、額外好禮和活動須知都在這裡。'
+const RULES_TITLE = '玩法與規則｜月島每日一抽｜月島甜點'
+const storeMetaBlock = /<!-- store-meta:start[\s\S]*?<!-- store-meta:end -->/
+function toRulesHtml(html: string) {
+  return html
+    .replace(/<title>[^<]*<\/title>/, `<title>${RULES_TITLE}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(">)/, `$1${RULES_DESCRIPTION}$2`)
+    .replace(/(<meta property="og:url" content=")[^"]*(">)/, '$1https://gacha.kiwimu.com/store/rules$2')
+    .replace(/(<meta property="og:title" content=")[^"]*(">)/, `$1${RULES_TITLE}$2`)
+    .replace(/(<meta name="twitter:title" content=")[^"]*(">)/, `$1${RULES_TITLE}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(">)/, `$1${RULES_DESCRIPTION}$2`)
+    .replace(/(<meta name="twitter:description" content=")[^"]*(">)/, `$1${RULES_DESCRIPTION}$2`)
+}
+
 const storeRoute: Connect.NextHandleFunction = (req, _res, next) => {
   if (/^\/store(?:\/(rules|staff|r))?\/?(?:\?|$)/.test(req.url ?? '')) req.url = '/store.html'
   next()
@@ -40,6 +57,28 @@ export default defineConfig(() => {
       },
     },
     plugins: [
+      {
+        name: 'store-rules-html',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html, ctx) {
+            // dev／preview：/store/rules 被改寫成 /store.html，用原始網址判斷。
+            if (ctx.originalUrl && /^\/store\/rules\/?(?:\?|$)/.test(ctx.originalUrl)) return toRulesHtml(html)
+            return html
+          },
+        },
+        generateBundle: {
+          // 等 Vite 自己的 html 外掛先把 store.html 放進 bundle。
+          order: 'post',
+          handler(_options, bundle) {
+            const store = bundle['store.html']
+            if (!store || store.type !== 'asset') this.error('找不到 store.html，無法產生 store-rules.html')
+            const html = String(store.source)
+            if (!storeMetaBlock.test(html)) this.error('store.html 缺少 store-meta 區塊')
+            this.emitFile({ type: 'asset', fileName: 'store-rules.html', source: toRulesHtml(html) })
+          },
+        },
+      },
       {
         name: 'store-pages',
         configureServer(server) { server.middlewares.use(storeRoute) },
@@ -110,7 +149,7 @@ export default defineConfig(() => {
           importScripts: ['/pwa-retire-member-cache.js'],
           navigateFallback: '/',
           navigateFallbackDenylist: [/^\/store(?:[/?]|$)/, /^\/api\//],
-          globIgnores: ['store.html'],
+          globIgnores: ['store.html', 'store-rules.html'],
           globPatterns: ['**/*.{css,js,html,svg,png,jpg,ico,txt,woff2}'],
           runtimeCaching: [
             {
