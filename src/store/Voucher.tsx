@@ -105,8 +105,8 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                 : expired
                   ? '已過期'
                   : early
-                    ? '尚未開放兌換'
-                    : '可兌換'}
+                    ? '明天起可兌換'
+                    : '現在可兌換'}
             </h2>
             {ticket.redeemed_at && (
               <p>
@@ -119,31 +119,36 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         )}
       </article>
       {ticket.redeem_from && !ticket.redeemed && !expired && (
-        <>
-          <ClaimQR key={id} id={id} />
-          <p>請妥善保存兌換連結，勿轉傳。遺失時請洽店員補發。</p>
-          <button
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(ticketUrl(id))
-                setSaved('已複製，請貼到私人記事本保存。')
-              } catch {
-                setSaved('請從瀏覽器複製完整網址。')
-              }
-            }}
-          >
-            複製兌換連結
-          </button>
-          <span role="status">{saved}</span>
-          {!confirming && (
-            <button disabled={busy} onClick={async () => {
-              setBusy(true)
-              setTicket(undefined)
-              try { await refresh() } finally { setBusy(false) }
-            }}>重新確認兌換狀態</button>
-          )}
-          {!early &&
-            (confirming ? (
+        early ? (
+          <>
+            <p>
+              下次來店使用（{ticket.redeem_from} 起 30 天內）。關閉頁面前，請先複製兌換連結存到 LINE 或記事本，勿轉傳。
+            </p>
+            <button
+              className="primary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(ticketUrl(id))
+                  setSaved('已複製！請貼到 LINE 一人社團或私人記事本保存。')
+                } catch {
+                  setSaved('請從瀏覽器複製完整網址保存。')
+                }
+              }}
+            >
+              複製兌換連結（存起來下次用）
+            </button>
+            <span role="status">{saved}</span>
+            <details>
+              <summary>改用另一支手機掃碼保存</summary>
+              <ClaimQR key={id} id={id} />
+            </details>
+            <p>連結遺失時，下次來店告訴店員姓名、手機和生日即可補發。</p>
+          </>
+        ) : (
+          <>
+            <p>請把下方 QR code 給店員掃碼核銷；若暫時不領，請先複製連結保存。</p>
+            <ClaimQR key={id} id={id} />
+            {confirming ? (
               <form onSubmit={redeem}>
                 <p>拿到獎品後再按。核銷後不能復原。</p>
                 <label>
@@ -171,10 +176,44 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
               <button className="primary" onClick={() => setConfirming(true)}>
                 領獎核銷
               </button>
-            ))}
-        </>
+            )}
+            {!confirming && (
+              <button disabled={busy} onClick={async () => {
+                setBusy(true)
+                setTicket(undefined)
+                try { await refresh() } finally { setBusy(false) }
+              }}>重新確認兌換狀態</button>
+            )}
+            <button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(ticketUrl(id))
+                  setSaved('已複製，請貼到私人記事本保存。')
+                } catch {
+                  setSaved('請從瀏覽器複製完整網址。')
+                }
+              }}
+            >
+              複製兌換連結
+            </button>
+            <span role="status">{saved}</span>
+          </>
+        )
       )}
       {error && <p role="alert">{error}</p>}
+      <details>
+        <summary>選用：把紀錄連結到 Passport 會員護照</summary>
+        <p>
+          若剛才已勾選同意行銷與跨站整合，可到 Passport「我的跨站紀錄」產生 5 分鐘配對碼請店員核對。不連結也不影響領獎。
+        </p>
+        <a
+          href="https://passport.kiwimu.com/?tab=hub&from=store_gacha_voucher"
+          target="_blank"
+          rel="noreferrer"
+        >
+          開啟 Passport
+        </a>
+      </details>
       <a href="/store">回活動頁</a>
     </>
   )

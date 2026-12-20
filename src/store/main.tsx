@@ -41,7 +41,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
       <p>
         {campaign.starts_on} ～ {campaign.ends_on}，限營業時間
       </p>
-      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00。</p>
+      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00；其餘特別店休或營業異動以門市與 Instagram 公告為準。</p>
       <ol>
         {rules.steps.map((step) => (
           <li key={step}>{step}</li>
@@ -243,7 +243,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
               </label>
             )}
             <a
-              href="https://line.me/R/ti/p/@931cxefd"
+              href="https://line.me/R/ti/p/@kiwimu"
               target="_blank"
               rel="noreferrer"
             >
@@ -271,6 +271,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
               type="text"
               inputMode="numeric"
               pattern="[0-9]{6}"
+              placeholder="6 位數字"
               autoComplete="off"
               name="code"
               required
@@ -380,9 +381,11 @@ function Activity() {
                 抽甜點、飲品優惠，還有機會帶走千層蛋糕。
               </p>
               <button className="primary" onClick={() => setMode('first')}>
-                第一次參加 <ArrowRight />
+                第一次參加（填姓名與生日） <ArrowRight />
               </button>
-              <button onClick={() => setMode('return')}>我參加過</button>
+              <button onClick={() => setMode('return')}>
+                我參加過（只輸手機）
+              </button>
             </>
           ) : (
             <h2>
@@ -395,11 +398,6 @@ function Activity() {
               }
             </h2>
           )}
-          <details>
-            <summary>選用 Passport 連結來店紀錄</summary>
-            <p>已同意行銷與跨站整合的會員，可到 Passport「我的跨站紀錄」開啟整合，產生配對碼請店員核對。未連結也能抽獎。</p>
-            <a href="https://passport.kiwimu.com/?tab=hub" target="_blank" rel="noreferrer">開啟 Passport</a>
-          </details>
           {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
           {import.meta.env.DEV && <Preview prizes={campaign.prizes} />}
         </div>

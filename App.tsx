@@ -279,11 +279,12 @@ export default function App() {
     // Load points balance
     setTotalPoints(getPointsBalance());
 
-    // Check if played today
-    const today = new Date().toLocaleDateString();
+    // Check if played today (use Asia/Taipei YYYY-MM-DD, fallback to legacy locale date so existing same-day spins stay locked)
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
+    const legacyToday = new Date().toLocaleDateString();
     const lastPlayed = safeStorageGet('moonmoon_gacha_last_played');
 
-    if (lastPlayed === today) {
+    if (lastPlayed === today || lastPlayed === legacyToday) {
       setIsPlayedToday(true);
       setTodayResultUnavailable(false);
       const savedResult = safeStorageGet('moonmoon_gacha_today_result');
@@ -436,8 +437,8 @@ export default function App() {
         event_label: selectedPrize.label,
       });
 
-      // Save today's result
-      const today = new Date().toLocaleDateString();
+      // Save today's result using Asia/Taipei date key
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
       safeStorageSet('moonmoon_gacha_last_played', today);
       safeStorageSet('moonmoon_gacha_today_result', JSON.stringify({
         prizeId: selectedPrize.id,
@@ -525,6 +526,18 @@ export default function App() {
             <p className="gacha-hero-note" role="status">{isSpinning ? '請稍候，搖珠完成後會顯示結果。' : isPlayedToday ? todayResultUnavailable ? '今天已搖過，紀錄暫時無法讀取。' : '今天已收下祝福，明天再來轉一次。' : '今天的祝福與遊戲積分，保留在這個裝置。'}</p>
             {todayResultUnavailable && <button type="button" className="gacha-hero-retry" onClick={() => window.location.reload()}>重新整理紀錄</button>}
           </div>
+        </section>
+
+        <section className="gacha-store-banner" aria-label="門市現場扭蛋活動">
+          <img src="/assets/gacha-green/prizes/capsule.webp" alt="" width="64" height="64" loading="lazy" />
+          <div>
+            <p className="gacha-eyebrow">門市現場活動 · 12/25 起</p>
+            <h2>12/25 起，到安南區門市消費或取貨就能抽甜點</h2>
+            <p>跟店員拿今日 6 位驗證碼即可參加（線上搖珠為純祝福，不會抽出實體獎品）。</p>
+          </div>
+          <a className="gacha-button gacha-button-green" href="/store?from=gacha_home">
+            前往門市扭蛋 <ArrowRight size={18} aria-hidden="true" />
+          </a>
         </section>
 
         <section className="gacha-discover" aria-label="再逛一下遊戲中心">
