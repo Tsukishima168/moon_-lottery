@@ -53,6 +53,10 @@ export class StoreError extends Error {
   constructor(public code: string) {
     super(messages[code] ?? '連線暫時失敗，請留在本頁重試。')
   }
+  /** 伺服器已明確拒絕，確定沒有抽成；斷線或系統錯誤則無法確定。 */
+  get rejected() {
+    return this.code in messages
+  }
 }
 export async function api<T>(action: string, body?: object): Promise<T> {
   try {
@@ -76,6 +80,7 @@ export const today = () =>
     new Date(),
   )
 export const ticketUrl = (id: string) => location.origin + '/store/r#' + id
+export const HOURS = '週二至五 13:00–18:00、週六 11:00–19:00、週日 11:00–18:00'
 export const instructions: Record<string, string> = {
   basque: '30 天內，取貨前 3 天預約',
   tiramisu: '當場領，缺貨時 30 天內領',

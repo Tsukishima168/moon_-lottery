@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
 import {
   api,
+  HOURS,
   instructions,
   StoreError,
   ticketUrl,
@@ -39,7 +40,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
     <>
       <h1>活動玩法</h1>
       <p>
-        {campaign.starts_on} ～ {campaign.ends_on}，限營業時間
+        {campaign.starts_on} ～ {campaign.ends_on}，限營業時間（{HOURS}）
       </p>
       <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00；其餘特別店休或營業異動以門市與 Instagram 公告為準。</p>
       <ol>
@@ -133,10 +134,12 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
     const code = form.elements.namedItem('code') as HTMLInputElement
     code.value = ''
     setBusy(true)
+    let fresh = false
     try {
       // 保留未確認的請求編號。輸錯手機後仍能以原號碼重試。
-      const request_id =
-        sessionStorage.getItem(pendingKey) || crypto.randomUUID()
+      const saved = sessionStorage.getItem(pendingKey)
+      const request_id = saved || crypto.randomUUID()
+      fresh = !saved
       sessionStorage.setItem(pendingKey, request_id)
       const result = await api<Ticket>('draw', {
         request_id,
@@ -160,11 +163,16 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         location.replace(ticketUrl(result.play_id))
         return
       }
+      // 網址接下來會帶兌換碼：先停用這一頁的 GA，避免自動瀏覽事件把它送出去。
+      Object.assign(window, { 'ga-disable-G-DM6F27KL8B': true })
       history.replaceState(null, '', ticketUrl(result.play_id))
       setWon(result)
       window.scrollTo(0, 0)
     } catch (err) {
       setBusy(false)
+      // 全新的請求被明確拒絕＝沒抽成，不用留編號；接續斷線的請求則一律保留。
+      if (fresh && err instanceof StoreError && err.rejected)
+        sessionStorage.removeItem(pendingKey)
       setError(
         err instanceof StoreError ? err.message : '請允許瀏覽器暫存後再試。',
       )
@@ -397,6 +405,13 @@ function Activity() {
                 }[campaign.status]
               }
             </h2>
+          )}
+          {campaign.status !== 'open' && campaign.status !== 'ended' && (
+            <p>
+              營業時間：
+              {HOURS.split('、').map((line) => <span key={line} style={{ display: 'block' }}>{line}</span>)}
+              每週一與公告店休日不開放。
+            </p>
           )}
           {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
           {import.meta.env.DEV && <Preview prizes={campaign.prizes} />}

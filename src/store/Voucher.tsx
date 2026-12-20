@@ -104,10 +104,25 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                 ? '已核銷'
                 : expired
                   ? '已過期'
-                  : early
-                    ? '明天起可兌換'
-                    : '現在可兌換'}
+                  : ticket.prize_id === 'basque'
+                    ? '請提前 3 天預約取貨'
+                    : early
+                      ? '下次來店可兌換'
+                      : '現在可兌換'}
             </h2>
+            {ticket.prize_id === 'basque' && !ticket.redeemed && !expired && (
+              <>
+                <p>預約請用 LINE@ 或電話：</p>
+                <a href="https://line.me/R/ti/p/@kiwimu" target="_blank" rel="noreferrer">
+                  LINE@ @kiwimu
+                </a>
+                <br />
+                <a href="tel:+88662475468">06-247-5468</a>
+              </>
+            )}
+            {ticket.prize_id === 'tiramisu' && !ticket.redeemed && !expired && (
+              <p>部分口味含酒。未滿 18 歲或不方便喝酒，請跟店員說，改換不含酒的口味。</p>
+            )}
             {ticket.redeemed_at && (
               <p>
                 {new Date(ticket.redeemed_at).toLocaleString('zh-TW', {
