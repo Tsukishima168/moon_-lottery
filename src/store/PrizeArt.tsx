@@ -4,7 +4,7 @@ import { useState } from 'react'
 // 巴斯克、提拉米蘇、布丁＝與商城同款商品相同的照片，祝福＝Kiwimu 插圖。
 const photos = new Map([
   ['basque', 'basque'],
-  ['tiramisu', 'tiramisu-shop'],
+  ['tiramisu', 'tiramisu-clear'],
   ['pudding', 'pudding-shop'],
   ['blessing', 'blessing'],
 ])
