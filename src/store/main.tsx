@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
 import {
@@ -22,13 +22,31 @@ const route = location.pathname.replace(/\/$/, '')
 const pendingKey = 'tsuki.draw.pending'
 const lastKey = 'tsuki.draw.last'
 
+// 電話、日期＋星期、時間不在中間折行（只在渲染層處理，rules.json 文字不動）。
+const NOWRAP = /\d{2,4}-\d{3}-\d{4}|(?:\d{4}\/)?\d{1,2}\/\d{1,2}(?:（.）)?(?:\s?\d{1,2}:\d{2}(?:–\d{1,2}:\d{2})?)?/g
+const nowrap = (text: string): ReactNode[] => {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const m of text.matchAll(NOWRAP)) {
+    if (m.index > last) parts.push(text.slice(last, m.index))
+    parts.push(
+      <span className="nw" key={m.index}>
+        {m[0]}
+      </span>,
+    )
+    last = m.index + m[0].length
+  }
+  parts.push(text.slice(last))
+  return parts.map((part, i) => <Fragment key={i}>{part}</Fragment>)
+}
+
 function Privacy() {
   return (
     <details>
       <summary>個人資料告知事項</summary>
       <ol>
         {rules.privacy.map((text) => (
-          <li key={text}>{text}</li>
+          <li key={text}>{nowrap(text)}</li>
         ))}
       </ol>
     </details>
@@ -52,7 +70,7 @@ function Facts({ items }: { items: string[][] }) {
       {items.map(([title, text]) => (
         <div key={title}>
           <dt>{title}</dt>
-          <dd>{text}</dd>
+          <dd>{nowrap(text)}</dd>
         </div>
       ))}
     </dl>
@@ -79,7 +97,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
         {rules.steps.map(split).map(([title, text]) => (
           <li key={title}>
             <b>{title}</b>
-            <span>{text}</span>
+            <span>{nowrap(text)}</span>
           </li>
         ))}
       </ol>
@@ -107,7 +125,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
       <section className="final" aria-labelledby="final-title">
         <h2 id="final-title">期末抽獎</h2>
         <p className="final-date">
-          2027/2/20（六）19:30
+          {nowrap('2027/2/20（六）19:30')}
           <span>月島 Instagram 直播抽出</span>
         </p>
         <p>
@@ -123,7 +141,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
         <summary>活動須知</summary>
         <ol>
           {rules.notes.map((text) => (
-            <li key={text}>{text}</li>
+            <li key={text}>{nowrap(text)}</li>
           ))}
         </ol>
       </details>
@@ -380,7 +398,7 @@ function Activity() {
         <p>活動尚未開始。開放後，這裡會列出活動日期、獎項與機率。</p>
         <ol>
           {rules.steps.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>{nowrap(step)}</li>
           ))}
         </ol>
         <h2>需要登入嗎？</h2>
