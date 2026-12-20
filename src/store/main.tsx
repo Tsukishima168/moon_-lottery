@@ -41,7 +41,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
       <p>
         {campaign.starts_on} ～ {campaign.ends_on}，限營業時間
       </p>
-      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00。</p>
+      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00；其餘特別店休或營業異動以門市與 Instagram 公告為準。</p>
       <ol>
         {rules.steps.map((step) => (
           <li key={step}>{step}</li>
@@ -243,7 +243,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
               </label>
             )}
             <a
-              href="https://line.me/R/ti/p/@931cxefd"
+              href="https://line.me/R/ti/p/@kiwimu"
               target="_blank"
               rel="noreferrer"
             >
