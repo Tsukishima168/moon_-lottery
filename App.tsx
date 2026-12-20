@@ -1,3 +1,4 @@
+import { useMemberBalance } from "./src/lib/useMemberBalance";
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Coins, LogOut, MessageCircle, RefreshCw, Sparkles } from 'lucide-react';
@@ -116,6 +117,7 @@ function EventModal({ prize, fortune, totalPoints, onClose, onGoToStore, onShare
 export default function App() {
   // Auth State
   const [authUser, setAuthUser] = useState<any>(null);
+  const memberBalance = useMemberBalance(supabase, authUser?.id);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -505,6 +507,7 @@ export default function App() {
           <a href={MEMBER_HOME_URL} onClick={() => trackOutboundClick(MEMBER_HOME_URL, 'member_center', { entrySurface: 'gacha_header', destinationType: 'internal' })}>會員中心</a>
         </nav>
         <div className="gacha-account-tools">
+          {authUser && <a className="gacha-balance" href="https://passport.kiwimu.com/?screen=passport&from=gacha_wallet">會員點數 {memberBalance === null ? "查看護照" : `${memberBalance} P`} ↗</a>}
           <div className="gacha-balance" aria-label={`本機遊戲積分 ${totalPoints}`}><Coins size={17} aria-hidden="true" /><span>本機遊戲積分</span><strong>{totalPoints.toLocaleString()}</strong></div>
           {authUser ? <button type="button" className="gacha-auth-button" disabled={authBusy} onClick={handleSignOut} aria-label={authBusy ? '登出中' : '登出'}><LogOut size={16} aria-hidden="true" /><span>{authBusy ? '登出中…' : '登出'}</span></button> : hasSupabaseEnv ? <button type="button" className="gacha-auth-button" disabled={!authReady || authBusy} onClick={handlePassportLogin}>{!authReady ? '確認中…' : authBusy ? '登入中…' : '登入'}</button> : null}
         </div>

@@ -11,7 +11,8 @@
     "dev": "vite",
     "dev:store": "node scripts/store-dev-env.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:economy": "vitest run src/lib/economy.test.ts wheelService.test.ts"
   },
   "dependencies": {
     "@line/liff": "^2.27.3",
@@ -43,7 +44,8 @@
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.1.2",
-    "vite-plugin-pwa": "^1.2.0"
+    "vite-plugin-pwa": "^1.2.0",
+    "vitest": "^4.1.10"
   },
   "overrides": {
     "axios": "^1.16.1"
