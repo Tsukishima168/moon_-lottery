@@ -528,6 +528,18 @@ export default function App() {
           </div>
         </section>
 
+        <section className="gacha-store-banner" aria-label="門市現場扭蛋活動">
+          <img src="/assets/gacha-green/prizes/capsule.webp" alt="" width="64" height="64" loading="lazy" />
+          <div>
+            <p className="gacha-eyebrow">門市現場活動 · 實體甜點</p>
+            <h2>人在安南區門市？當天消費或取貨就能抽甜點</h2>
+            <p>跟店員拿今日 6 位驗證碼即可參加（線上搖珠為純祝福，不會抽出實體獎品）。</p>
+          </div>
+          <a className="gacha-button gacha-button-green" href="/store?from=gacha_home">
+            前往門市扭蛋 <ArrowRight size={18} aria-hidden="true" />
+          </a>
+        </section>
+
         <section className="gacha-discover" aria-label="再逛一下遊戲中心">
           <div className="gacha-wheel-teaser">
             <img src={ASSETS.wheel} alt="" width="160" height="160" loading="lazy" />
