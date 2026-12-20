@@ -35,48 +35,90 @@ function Privacy() {
   )
 }
 
+// 「標題：說明」拆成兩層，文字本身仍以 rules.json 為準。
+const split = (text: string) => {
+  const at = text.indexOf('：')
+  return at < 0 ? ['', text] : [text.slice(0, at), text.slice(at + 1)]
+}
+
+const longDate = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return `${y}/${m}/${d}（${'日一二三四五六'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`
+}
+
+function Facts({ items }: { items: string[][] }) {
+  return (
+    <dl className="facts">
+      {items.map(([title, text]) => (
+        <div key={title}>
+          <dt>{title}</dt>
+          <dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function Rules({ campaign }: { campaign: Campaign }) {
   return (
-    <>
+    <div className="rules">
       <h1>活動玩法</h1>
-      <p>
-        {campaign.starts_on} ～ {campaign.ends_on}，限營業時間（{HOURS}）
-      </p>
-      <p>每週一店休（2/8 除外），1/21、1/22 店休。2/8 開店時間 13:00–18:00；其餘特別店休或營業異動以門市與 Instagram 公告為準。</p>
-      <ol>
-        {rules.steps.map((step) => (
-          <li key={step}>{step}</li>
+      <p className="lead">當天有消費或取貨，就能抽一次。不限金額，每人每天一次。</p>
+      <Facts
+        items={[
+          ['活動期間', `${longDate(campaign.starts_on)}至 ${longDate(campaign.ends_on)}`],
+          ['營業時間', HOURS.replaceAll('、', '\n')],
+          ['店休', '每週一（2/8 除外）、1/21、1/22'],
+          ['特別營業', '2/8 13:00–18:00'],
+        ]}
+      />
+      <small>其餘特別店休或營業異動以門市與 Instagram 公告為準。</small>
+
+      <h2>怎麼玩</h2>
+      <ol className="steps">
+        {rules.steps.map(split).map(([title, text]) => (
+          <li key={title}>
+            <b>{title}</b>
+            <span>{text}</span>
+          </li>
         ))}
       </ol>
+
       <h2>獎項與機率</h2>
       {campaign.prizes.map((p) => (
         <div className="row prize-row" key={p.id}>
           <PrizeArt id={p.id} />
           <span>
-            {p.label}
-            <small>
-              {p.limit &&
-                (p.limit.per === 'week' ? '每週' : '每天') +
-                  p.limit.max +
-                  ' 個 · '}
-              {instructions[p.id]}
-            </small>
+            <strong>{p.label}</strong>
+            <small>{instructions[p.id]}</small>
+            {p.limit && (
+              <small>
+                {(p.limit.per === 'week' ? '每週' : '每天') + '限量 ' + p.limit.max + ' 個'}
+              </small>
+            )}
           </span>
           <b>{p.percent}%</b>
         </div>
       ))}
-      <p>
-        大獎或二獎達到數量上限後，再抽中會改為三獎。「每週」從週一算到週日。
+      <p className="note">
+        巴斯克或提拉米蘇達到數量上限後，再抽中會改為經典烤布丁。「每週」從週一算到週日。
       </p>
+
+      <section className="final" aria-labelledby="final-title">
+        <h2 id="final-title">期末抽獎</h2>
+        <p className="final-date">
+          2027/2/20（六）19:30
+          <span>月島 Instagram 直播抽出</span>
+        </p>
+        <p>
+          摸彩券會自動登記、活動期間一直累積，不用自己上網抽。期末由店家在直播中一次抽出得獎人。
+        </p>
+        <Facts items={rules.finalDraw.map(split)} />
+      </section>
+
       <h2>額外好禮</h2>
-      {rules.extra.map((text) => (
-        <p key={text}>{text}</p>
-      ))}
-      <h2>期末抽獎</h2>
-      <p>2027/2/20（六）19:30，在月島 Instagram 直播</p>
-      {rules.finalDraw.map((text) => (
-        <p key={text}>{text}</p>
-      ))}
+      <Facts items={rules.extra.map(split)} />
+
       <details>
         <summary>活動須知</summary>
         <ol>
@@ -89,7 +131,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
       <a className="primary" href="/store">
         回活動頁
       </a>
-    </>
+    </div>
   )
 }
 
