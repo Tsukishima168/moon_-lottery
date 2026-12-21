@@ -59,6 +59,11 @@ const split = (text: string) => {
   return at < 0 ? ['', text] : [text.slice(0, at), text.slice(at + 1)]
 }
 
+// 共用活動公告，實際抽獎資格仍依伺服器當下的活動狀態。
+const closedDays = '每週一（2/8 除外）、1/21、1/22'
+const extraHours = '2/8 13:00–18:00'
+const shortDate = (day: string) => day.split('-').slice(1).map(Number).join('/')
+
 const longDate = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   return `${y}/${m}/${d}（${'日一二三四五六'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`
@@ -86,8 +91,8 @@ function Rules({ campaign }: { campaign: Campaign }) {
         items={[
           ['活動期間', `${longDate(campaign.starts_on)}至 ${longDate(campaign.ends_on)}`],
           ['營業時間', HOURS.replaceAll('、', '\n')],
-          ['店休', '每週一（2/8 除外）、1/21、1/22'],
-          ['特別營業', '2/8 13:00–18:00'],
+          ['店休', closedDays],
+          ['特別營業', extraHours],
         ]}
       />
       <small>其餘特別店休或營業異動以門市與 Instagram 公告為準。</small>
@@ -431,10 +436,10 @@ function Activity() {
         <div className="intro">
           <h1>月島每日一抽</h1>
           <div className="dates">
-            {campaign.starts_on.replaceAll('-', '.')} —{' '}
+            {campaign.starts_on.replaceAll('-', '/')} —{' '}
             {(campaign.starts_on.slice(0, 4) === campaign.ends_on.slice(0, 4)
               ? campaign.ends_on.slice(5)
-              : campaign.ends_on).replaceAll('-', '.')}
+              : campaign.ends_on).replaceAll('-', '/')}
           </div>
           {pending && (
             <p role="alert">
@@ -459,7 +464,7 @@ function Activity() {
             <h2>
               {
                 {
-                  upcoming: '活動尚未開始',
+                  upcoming: `活動尚未開始，${shortDate(campaign.starts_on)} 開放`,
                   closed: '目前非營業時間',
                   ended: '本期抽獎已結束',
                 }[campaign.status]
@@ -470,8 +475,12 @@ function Activity() {
             <p>
               營業時間：
               {HOURS.split('、').map((line) => <span key={line} style={{ display: 'block' }}>{line}</span>)}
-              每週一與公告店休日不開放。
+              店休　{closedDays}<br />
+              特別營業　{extraHours}
             </p>
+          )}
+          {(campaign.status === 'upcoming' || campaign.status === 'closed') && (
+            <button onClick={() => location.reload()}>重新確認活動狀態</button>
           )}
           {last && <a href={ticketUrl(last)}>查看這次的抽獎結果</a>}
           {import.meta.env.DEV && <Preview prizes={campaign.prizes} />}
