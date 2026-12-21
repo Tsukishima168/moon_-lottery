@@ -264,3 +264,19 @@ button:disabled { cursor: not-allowed; }
 aside.ku-universe-rail {
   --ku-nav-font: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Heiti TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', system-ui, sans-serif;
 }
+
+/* 逛月島與直接購買各自保留入口，窄螢幕的更多按鈕使用圖示和讀屏名稱。 */
+@media (max-width: 640px) {
+  aside.ku-universe-rail .ku-universe-rail__nav {
+    grid-template-columns: 1fr .85fr 1fr 1fr minmax(80px, 1fr);
+  }
+  aside.ku-universe-rail .ku-universe-rail__nav > :is(a, button) {
+    padding-inline: 2px;
+  }
+}
+@media (max-width: 439px) {
+  aside.ku-universe-rail .ku-universe-rail__nav {
+    grid-template-columns: 1fr .85fr 1fr 1fr 44px;
+  }
+  aside.ku-universe-rail .ku-more-label { display: none; }
+}
