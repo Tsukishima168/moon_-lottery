@@ -124,9 +124,17 @@ try {
   const peek = await draw('0912000002', { request_id: id })
   check('打烊後別人用同編號看不到結果', peek.error === 'store_closed' && !('play_id' in peek), peek)
   check('打烊後新編號不能抽', (await draw('0912000001', { request_id: randomUUID() })).error === 'store_closed')
+  // 只取回：不需要驗證碼，永遠不會抽；編號不存在與手機不符的回應要一模一樣
+  const back = (phone, request_id) => call('draw', { phone, request_id, recover: true })
+  check('只取回：同編號同手機拿回原結果', (await back('0912000001', id)).play_id === a.play_id)
+  const [wrongPhone, wrongId, stranger] = [await back('0912000002', id), await back('0912000001', randomUUID()), await back('0912999999', randomUUID())]
+    .map(({ headers, ...rest }) => JSON.stringify(rest))
+  check('只取回：看不出手機有沒有抽過', wrongPhone === wrongId && wrongId === stranger && JSON.parse(stranger).error === 'no_draw', [wrongPhone, wrongId, stranger])
   check('打烊後重試沒有多抽', (await store.sql('SELECT count(*) FROM public.store_plays')) === '3')
   check('臨時店休不能領生日禮', (await call('staff-birthday', { phone: '0912000001' }, staff)).error === 'store_closed')
   await hours({ closed_days: [] })
+  check('營業中只取回也不會抽', (await call('draw', { phone: '0912000077', code, profile, request_id: randomUUID(), recover: true })).error === 'no_draw'
+    && (await store.sql('SELECT count(*) FROM public.store_plays')) === '3')
   ip = '10.0.0.5'
   const guess = await Promise.all(Array.from({ length: 50 }, () => call('redeem', { play_id: c.play_id, code: 'zzz' })))
   check('同時猜 50 次認證碼，最多受理 20 次', guess.filter((r) => r.error === 'bad_code').length <= 20)

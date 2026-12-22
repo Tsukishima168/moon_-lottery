@@ -35,7 +35,7 @@ afterEach(async () => {
 /** 模擬資料庫：同編號同手機回原結果；同編號不同手機＝23505，後端回 503。 */
 function drawServer() {
   const plays: { id: string; phone: string; day: string }[] = []
-  const state = { plays, ids: [] as string[], lose: false, status: 'open' }
+  const state = { plays, ids: [] as string[], lose: false, down: false, status: 'open' }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/event')) return json({ ok: true, status: state.status, starts_on: '2026-12-25', ends_on: '2027-02-16', prizes: [] })
     if (!url.endsWith('/draw')) return json({ ok: false, error: 'not_found' })
@@ -45,7 +45,9 @@ function drawServer() {
     state.ids.push(body.request_id)
     let play = plays.find((p) => p.id === body.request_id)
     if (play && play.phone !== phone) return json({ ok: false, error: 'server_error' }, 503)
+    if (body.recover && !play) { if (state.down) throw new TypeError('Load failed'); return json({ ok: false, error: 'no_draw' }) }
     if (!play) {
+      if (state.down) throw new TypeError('Load failed')
       if (state.status !== 'open') return json({ ok: false, error: 'store_closed' })
       if (plays.some((p) => p.phone === phone && p.day === day)) return json({ ok: false, error: 'already_played' })
       plays.push(play = { id: body.request_id, phone, day })
@@ -141,30 +143,141 @@ describe('抽成但回應遺失', () => {
     await openStore()
     expect(page()).not.toContain('上次抽獎尚未確認')
   })
-  it('隔天是新的一抽，不會拿到昨天的結果', async () => {
+  const tomorrow = () => vi.setSystemTime(new Date('2026-12-26T14:00:00+08:00'))
+  const enter = async (phone: string) => { await press('我參加過'); fill('phone', phone); await press('下一步') }
+  const turn = async () => { fill('code', '123456'); await press('轉扭蛋') }
+
+  it('隔天先看昨天抽中的，看完再抽今天的，各一次', async () => {
     const server = drawServer()
     await openStore()
     server.lose = true
     await drawAs('0912345678')
     server.lose = false
-    vi.setSystemTime(new Date('2026-12-26T14:00:00+08:00'))
+    tomorrow()
     await openStore()
-    await drawAs('0912345678')
+    await enter('0912-345-678')
+    expect(page()).toContain('12/25 抽中的結果')
+    expect(page()).toContain('Kiwimu 祝福')
+    expect(server.plays).toHaveLength(1)
+    await press('繼續抽今天的')
+    await press('下一步')
+    await turn()
     expect(location.hash).toBe('#play-0912345678-2026-12-26')
+    expect(server.plays.map((p) => p.day)).toEqual(['2026-12-25', '2026-12-26'])
+    await openStore()
+    expect(page()).not.toContain('上次抽獎尚未確認')
   })
-  it('打烊後重新整理，仍有入口拿回結果', async () => {
+  it('隔天查無結果：清掉舊編號，用新編號抽今天的，只抽一次', async () => {
+    const server = drawServer()
+    await openStore()
+    server.down = true
+    await drawAs('0912345678')
+    server.down = false
+    tomorrow()
+    await openStore()
+    await enter('0912345678')
+    expect(page()).not.toContain('抽中的結果')
+    await turn()
+    expect(location.hash).toBe('#play-0912345678-2026-12-26')
+    expect(server.plays).toHaveLength(1)
+    expect(server.plays[0].id).not.toBe(server.ids[0])
+    await openStore()
+    expect(page()).not.toContain('上次抽獎尚未確認')
+  })
+  it('停在驗證碼那一步過夜，直接送出也先看昨天的', async () => {
+    const server = drawServer()
+    await openStore()
+    server.lose = true
+    await drawAs('0912345678')
+    server.lose = false
+    tomorrow()
+    await turn()
+    expect(page()).toContain('12/25 抽中的結果')
+    await press('繼續抽今天的')
+    await turn()
+    expect(server.plays.map((p) => p.day)).toEqual(['2026-12-25', '2026-12-26'])
+  })
+  it('連續斷線：隔天取回又斷、今天的抽獎也斷，都能拿回，不多抽', async () => {
+    const server = drawServer()
+    await openStore()
+    server.lose = true
+    await drawAs('0912345678')
+    tomorrow()
+    await openStore()
+    await enter('0912345678')
+    expect(page()).toContain('連線暫時失敗')
+    expect(page()).not.toContain('今日驗證碼')
+    server.lose = false
+    await press('下一步')
+    expect(page()).toContain('12/25 抽中的結果')
+    // 還沒按繼續就重新整理，昨天的結果仍看得到
+    await openStore()
+    await enter('0912345678')
+    expect(page()).toContain('12/25 抽中的結果')
+    await press('繼續抽今天的')
+    await press('下一步')
+    server.lose = true
+    await turn()
+    await turn()
+    server.lose = false
+    await turn()
+    expect(location.hash).toBe('#play-0912345678-2026-12-26')
+    expect(server.plays.map((p) => p.day)).toEqual(['2026-12-25', '2026-12-26'])
+  })
+  it('隔天換另一支手機不會看到別人的結果，也不影響原本的人', async () => {
+    const server = drawServer()
+    await openStore()
+    server.lose = true
+    await drawAs('0912345678')
+    server.lose = false
+    tomorrow()
+    await openStore()
+    await drawAs('0922000000')
+    expect(location.hash).toBe('#play-0922000000-2026-12-26')
+    await openStore()
+    await enter('0912345678')
+    expect(page()).toContain('12/25 抽中的結果')
+  })
+  it('打烊後只要手機就能取回，不出現驗證碼', async () => {
     const server = drawServer()
     await openStore()
     server.lose = true
     await drawAs('0912345678')
     Object.assign(server, { lose: false, status: 'closed' })
     await openStore()
-    await press('查看剛才的抽獎結果')
+    await press('查看上次的抽獎結果')
+    expect(page()).toContain('不會再抽一次')
+    fill('phone', '0922000000')
+    await press('查看結果')
+    expect(page()).toContain('沒有等待確認的抽獎')
     fill('phone', '0912345678')
-    await press('下一步')
-    fill('code', '123456')
-    await press('轉扭蛋')
+    await press('查看結果')
+    expect(document.querySelector('[name="code"]')).toBeNull()
     expect(location.hash).toBe('#play-0912345678-2026-12-25')
+    expect(server.plays).toHaveLength(1)
+  })
+  it('打烊後查無結果會說明，營業後同編號只抽一次', async () => {
+    const server = drawServer()
+    await openStore()
+    server.down = true
+    await drawAs('0912345678')
+    Object.assign(server, { down: false, status: 'closed' })
+    await openStore()
+    await press('查看上次的抽獎結果')
+    fill('phone', '0912345678')
+    await press('查看結果')
+    expect(page()).toContain('沒有找到結果')
+    expect(server.plays).toHaveLength(0)
+    server.status = 'open'
+    await openStore()
+    await drawAs('0912345678')
+    expect(server.plays).toHaveLength(1)
+  })
+  it('一般抽獎的驗證碼仍是必填', async () => {
+    drawServer()
+    await openStore()
+    await enter('0912345678')
+    expect((document.querySelector('[name="code"]') as HTMLInputElement).required).toBe(true)
   })
 })
 

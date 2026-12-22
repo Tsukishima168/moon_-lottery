@@ -108,6 +108,8 @@ async function draw({ req, body, config, db }: Context): Promise<Json> {
   // 先找已抽成的結果，再看營業時間：打烊前抽成但斷線的客人，打烊後仍拿得回來
   const drawn = await findDrawn(db, body.request_id, phone)
   if (drawn) return drawn
+  // 只取回、不抽。編號不存在或手機不符都回同一句，不能拿來查某支手機有沒有抽過
+  if (body.recover === true) return fail('no_draw')
   let profile: Json | null = null
   if (body.profile && typeof body.profile === 'object') {
     const p = body.profile as Json

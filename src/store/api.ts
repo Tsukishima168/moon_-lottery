@@ -29,6 +29,7 @@ const messages: Record<string, string> = {
   stale_winner: '領獎進度已更新，請重新查詢。',
   confirm_required: '請先勾選確認事項。',
   bad_phone: '手機號碼要 09 開頭、共 10 碼，例如 0912 345 678。',
+  no_draw: '沒有找到結果，剛才應該沒有抽成。請在營業時間再抽一次。',
   bad_code: '驗證碼不對，請再跟店員確認一次。',
   bad_profile: '請確認姓名與生日。',
   profile_required: '請選第一次參加，填寫完整資料。',
@@ -96,6 +97,7 @@ export const today = () =>
     new Date(),
   )
 // 還沒確認結果的抽獎編號，依「台灣日期＋手機」分開存：換人或換日不共用，同一人斷線重試沿用原編號。
+// 前幾天的編號留著，只用來取回當天的結果，不會再拿去抽。
 // 只放在這個分頁（sessionStorage），關掉就清除；瀏覽器不准暫存時會丟出錯誤，由呼叫端處理。
 const pendingKey = 'tsuki.draw.pending'
 /** 手機寫法不同（空格、+886、全形）也要算同一人。 */
@@ -103,28 +105,34 @@ const pendingFor = (phone: string) => today() + '|' + normalizePhone(phone)
 function readPending(): Record<string, string> {
   const raw = sessionStorage.getItem(pendingKey)
   try {
-    // 前一天的編號不再使用，順手丟掉。
-    return Object.fromEntries(
-      Object.entries(JSON.parse(raw || '{}') as Record<string, string>).filter(([key]) => key.startsWith(today() + '|')),
-    )
+    return JSON.parse(raw || '{}') as Record<string, string>
   } catch {
     return {}
   }
 }
 export const hasPending = () => Object.keys(readPending()).length > 0
+/** 結果已確定，只清掉這一筆編號。 */
+function settle(key: string) {
+  const { [key]: _done, ...rest } = readPending()
+  if (Object.keys(rest).length) sessionStorage.setItem(pendingKey, JSON.stringify(rest))
+  else sessionStorage.removeItem(pendingKey)
+}
+/** 今天抽獎用的編號：有還沒確認的就沿用，沒有才產生。 */
 export function claimRequest(phone: string) {
   const key = pendingFor(phone)
   const all = readPending()
   const fresh = !all[key]
   const id = all[key] || newRequestId()
   sessionStorage.setItem(pendingKey, JSON.stringify({ ...all, [key]: id }))
-  /** 結果已確定，只清掉這個人的編號。 */
-  const settle = () => {
-    const { [key]: _done, ...rest } = readPending()
-    if (Object.keys(rest).length) sessionStorage.setItem(pendingKey, JSON.stringify(rest))
-    else sessionStorage.removeItem(pendingKey)
-  }
-  return { id, fresh, settle }
+  return { id, fresh, settle: () => settle(key) }
+}
+/** 這支手機還沒確認的編號，最早的先回；isToday 為 false 的只能取回，不能抽。 */
+export function pendingRequest(phone: string) {
+  const all = readPending()
+  const key = Object.keys(all).filter((k) => k.endsWith('|' + normalizePhone(phone))).sort()[0]
+  if (!key) return
+  const day = key.split('|')[0]
+  return { id: all[key], day, isToday: day === today(), settle: () => settle(key) }
 }
 const CLOSED_DATES = ['2027-01-21', '2027-01-22']
 const EXTRA_OPEN_DATES = ['2027-02-08']
