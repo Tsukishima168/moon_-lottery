@@ -7,7 +7,7 @@
     "node": "24.x"
   },
   "scripts": {
-    "test": "node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs && node scripts/test-store-api.mjs && node scripts/test-ga-reserved-keys.mjs && vitest run src/store/Voucher.test.tsx",
+    "test": "node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs && node scripts/test-store-api.mjs && node scripts/test-ga-reserved-keys.mjs && node scripts/test-store-build.mjs && vitest run src/store/Voucher.test.tsx src/store/flow.test.tsx",
     "dev": "vite",
     "dev:store": "node scripts/store-dev-env.mjs",
     "build": "vite build",
@@ -41,6 +41,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.0.0",
+    "happy-dom": "^21.0.4",
     "tailwindcss": "^4.3.0",
     "typescript": "^6.0.3",
     "vite": "^8.1.2",

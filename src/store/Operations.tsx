@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, StoreError, ticketUrl, today, type Ticket } from './api'
+import { api, newRequestId, StoreError, ticketUrl, today, type Ticket } from './api'
 
 type Final = {
   drawn: boolean
@@ -86,7 +86,7 @@ export function Operations({ onExpire }: { onExpire: () => void }) {
     const data = new FormData(form)
     const key = `${data.get('phone')}|${data.get('day')}`
     if (attempt.current.key !== key)
-      attempt.current = { key, id: crypto.randomUUID() }
+      attempt.current = { key, id: newRequestId() }
     setTicket(undefined)
     const result = await run<Ticket>('makeup', 'staff-manager', {
       operation: 'makeup',

@@ -59,13 +59,16 @@ export class StoreError extends Error {
   }
 }
 export async function api<T>(action: string, body?: object): Promise<T> {
+  // iOS 15 以下沒有 AbortSignal.timeout，自己計時。讀完回應內容才清掉計時器。
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), 20000)
   try {
     const response = await fetch('/api/store/' + action, {
       method: body ? 'POST' : 'GET',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(20000),
+      signal: abort.signal,
     })
     const result = await response.json()
     if (!response.ok || !result.ok) throw new StoreError(result.error)
@@ -73,12 +76,55 @@ export async function api<T>(action: string, body?: object): Promise<T> {
   } catch (error) {
     if (error instanceof StoreError) throw error
     throw new StoreError('network')
+  } finally {
+    clearTimeout(timer)
   }
+}
+/** iOS 15.3 以下沒有 crypto.randomUUID，改用同樣安全的亂數自己組。 */
+export function newRequestId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
 }
 export const today = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(
     new Date(),
   )
+// 還沒確認結果的抽獎編號，依「台灣日期＋手機」分開存：換人或換日不共用，同一人斷線重試沿用原編號。
+// 只放在這個分頁（sessionStorage），關掉就清除；瀏覽器不准暫存時會丟出錯誤，由呼叫端處理。
+const pendingKey = 'tsuki.draw.pending'
+/** 手機寫法不同（空格、+886、全形）也要算同一人，規則與後端 normalizePhone 相同。 */
+const pendingFor = (phone: string) =>
+  today() + '|' + phone.normalize('NFKC').replace(/[\s\-().]/g, '').replace(/^\+?886(?=9)/, '0')
+function readPending(): Record<string, string> {
+  const raw = sessionStorage.getItem(pendingKey)
+  try {
+    // 前一天的編號不再使用，順手丟掉。
+    return Object.fromEntries(
+      Object.entries(JSON.parse(raw || '{}') as Record<string, string>).filter(([key]) => key.startsWith(today() + '|')),
+    )
+  } catch {
+    return {}
+  }
+}
+export const hasPending = () => Object.keys(readPending()).length > 0
+export function claimRequest(phone: string) {
+  const key = pendingFor(phone)
+  const all = readPending()
+  const fresh = !all[key]
+  const id = all[key] || newRequestId()
+  sessionStorage.setItem(pendingKey, JSON.stringify({ ...all, [key]: id }))
+  /** 結果已確定，只清掉這個人的編號。 */
+  const settle = () => {
+    const { [key]: _done, ...rest } = readPending()
+    if (Object.keys(rest).length) sessionStorage.setItem(pendingKey, JSON.stringify(rest))
+    else sessionStorage.removeItem(pendingKey)
+  }
+  return { id, fresh, settle }
+}
 const CLOSED_DATES = ['2027-01-21', '2027-01-22']
 const EXTRA_OPEN_DATES = ['2027-02-08']
 /** 從這天起算的第一個營業日。只用在顯示；能不能兌換仍由伺服器決定。日期與 main.tsx 的店休說明一致。 */

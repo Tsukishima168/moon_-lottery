@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Operations } from './Operations'
 import { api, StoreError, ticketUrl, today, type Ticket } from './api'
 
@@ -36,9 +36,17 @@ export function Staff() {
   const [mode, setMode] = useState<'birthday' | 'recover'>()
   const [plays, setPlays] = useState<Ticket[]>([])
   const [message, setMessage] = useState('')
-  const [closed, setClosed] = useState('')
+  const [closed, setClosed] = useState({ code: '', day: '' })
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(false)
+  // 台灣日期。店員頁常放著過夜，換日後昨天的驗證碼不能再顯示。
+  const [day, setDay] = useState(today)
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const live = useRef({ logged, busy, daily, closed })
+  live.current = { logged, busy, daily, closed }
+  // turn：店員自己按了按鈕，較早送出的自動更新就作廢。
+  const auto = useRef({ running: false, at: 0, turn: 0 })
   function clear() {
     setMode(undefined)
     setMessage('')
@@ -47,8 +55,10 @@ export function Staff() {
   async function act(action: string, body: object = {}) {
     if (busy) return
     setBusy(true)
+    auto.current.turn++
     setMessage('')
     setPlays([])
+    setFailed(false)
     try {
       if (action === 'logout') {
         await api('staff-logout', {})
@@ -73,7 +83,7 @@ export function Staff() {
         setMessage('生日禮已登記。')
       }
       setDaily(undefined)
-      setClosed('')
+      setClosed({ code: '', day: '' })
       setDaily(await api<Daily>('staff-today', {}))
       setLogged(true)
     } catch (err) {
@@ -86,16 +96,70 @@ export function Staff() {
         }
         if (action !== 'birthday' && err.code in closedText) {
           setLogged(true)
-          setClosed(err.code)
-        } else setMessage(err.message)
+          setClosed({ code: err.code, day: today() })
+        } else if (logged && action === 'today') setFailed(true)
+        else setMessage(err.message)
       }
     } finally {
       setBusy(false)
       setReady(true)
     }
   }
+  /** 自動更新驗證碼與今天的數字；不動店員正在填的表單。 */
+  async function refresh() {
+    if (!live.current.logged || live.current.busy || auto.current.running) return
+    const { turn } = auto.current
+    Object.assign(auto.current, { running: true, at: Date.now() })
+    setLoading(true)
+    try {
+      const next = await api<Daily>('staff-today', {})
+      if (turn !== auto.current.turn) return
+      setDaily(next)
+      setClosed({ code: '', day: '' })
+      setFailed(false)
+    } catch (err) {
+      if (turn !== auto.current.turn) return
+      const code = err instanceof StoreError ? err.code : ''
+      if (code === 'staff_required') {
+        setLogged(false)
+        setDaily(undefined)
+        clear()
+        setMessage('登入已過期，請重新登入。')
+      } else if (code in closedText) {
+        setDaily(undefined)
+        setClosed({ code, day: today() })
+        setFailed(false)
+      } else setFailed(true)
+    } finally {
+      auto.current.running = false
+      setLoading(false)
+    }
+  }
   useEffect(() => {
     void act('today')
+    const tick = () => {
+      if (document.visibilityState === 'hidden') return
+      const now = today()
+      setDay(now)
+      const { daily, closed } = live.current
+      if (daily?.date !== now && closed.day !== now) void refresh()
+    }
+    const front = () => {
+      if (document.visibilityState === 'hidden') return
+      setDay(today())
+      // 回到前景會連續觸發好幾個事件，只抓一次。
+      if (Date.now() - auto.current.at > 2000) void refresh()
+    }
+    const timer = setInterval(tick, 30000)
+    document.addEventListener('visibilitychange', front)
+    window.addEventListener('pageshow', front)
+    window.addEventListener('focus', front)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', front)
+      window.removeEventListener('pageshow', front)
+      window.removeEventListener('focus', front)
+    }
   }, [])
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -183,43 +247,63 @@ export function Staff() {
         {result}
       </>
     )
-  const open = daily?.phase === 'open'
-  const prizes = daily
+  const current = daily?.date === day ? daily : undefined
+  const closedNow = closed.day === day ? closedText[closed.code] : undefined
+  const open = current?.phase === 'open'
+  const prizes = current
     ? Object.keys(names).filter(
-        (id) => id in daily.drawn || id in daily.redeemed,
+        (id) => id in current.drawn || id in current.redeemed,
       )
     : []
   return (
     <div className="staff">
       <h1>店員頁</h1>
-      {daily ? (
+      {current ? (
         <article className="counter">
-          <span>{daily.date} 今日驗證碼</span>
-          <strong>{daily.code}</strong>
+          <span>{current.date} 今日驗證碼</span>
+          <strong>{current.code}</strong>
           <span>
             {open
               ? '客人消費或取貨後，把這 6 碼告訴他，他就能抽獎。'
               : '抽獎已結束，這組碼只能用來領獎。'}
           </span>
         </article>
+      ) : closedNow ? (
+        <article className="counter">
+          <b>{closedNow.title}</b>
+          <span>{closedNow.text}</span>
+        </article>
       ) : (
-        closedText[closed] && (
-          <article className="counter">
-            <b>{closedText[closed].title}</b>
-            <span>{closedText[closed].text}</span>
-          </article>
-        )
+        <article className="counter" role="status">
+          {busy || loading ? (
+            <b>正在拿今天的驗證碼…</b>
+          ) : (
+            <>
+              <b>還沒拿到今天的驗證碼</b>
+              <span>
+                {failed || !daily
+                  ? '連線暫時失敗。請確認網路，再按下面的按鈕重試。'
+                  : `這支手機的日期是 ${day}，系統日期是 ${daily.date}。請檢查手機的日期設定，再按「重新整理」。`}
+              </span>
+            </>
+          )}
+        </article>
+      )}
+      {failed && (current || closedNow) && (
+        <p role="status">剛才沒有更新成功，畫面上的數字可能不是最新的。</p>
       )}
       <button
-        disabled={busy}
+        disabled={busy || loading}
         onClick={() => {
+          // 斷線重試不清掉填到一半的表單。
+          if (failed) return void refresh()
           clear()
           void act('today')
         }}
       >
-        重新整理
+        {failed ? '再試一次' : '重新整理'}
       </button>
-      {!daily && !mode && result}
+      {!current && !mode && result}
 
       <h2>客人來領獎</h2>
       <ol>
@@ -229,19 +313,19 @@ export function Staff() {
       </ol>
       <p>掃不到時，請客人在自己手機按「領獎核銷」，輸入今日驗證碼。</p>
 
-      {daily && (
+      {current && (
         <>
           <h2>今天的狀況</h2>
           {open && (
             <>
               <div className="row">
-                抽獎次數<b>{daily.plays} 次</b>
+                抽獎次數<b>{current.plays} 次</b>
               </div>
               <div className="row">
-                巴斯克，本週還剩<b>{daily.remaining.basque} 個</b>
+                巴斯克，本週還剩<b>{current.remaining.basque} 個</b>
               </div>
               <div className="row">
-                提拉米蘇，今天還剩<b>{daily.remaining.tiramisu} 個</b>
+                提拉米蘇，今天還剩<b>{current.remaining.tiramisu} 個</b>
               </div>
             </>
           )}
@@ -258,8 +342,8 @@ export function Staff() {
                 {prizes.map((id) => (
                   <tr key={id}>
                     <td>{names[id]}</td>
-                    <td>{daily.drawn[id] ?? 0}</td>
-                    <td>{daily.redeemed[id] ?? 0}</td>
+                    <td>{current.drawn[id] ?? 0}</td>
+                    <td>{current.redeemed[id] ?? 0}</td>
                   </tr>
                 ))}
               </tbody>
@@ -276,7 +360,7 @@ export function Staff() {
         </>
       ) : (
         <>
-          {daily && result}
+          {current && result}
           <button
             disabled={busy}
             onClick={() => {

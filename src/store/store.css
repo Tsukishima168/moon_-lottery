@@ -243,6 +243,15 @@ input[type='checkbox'] {
   border: 0;
   border-radius: 50%;
 }
+/* iOS 14 沒有 aspect-ratio，用內距撐出高度，旋鈕和扭蛋才按得到 */
+@supports not (aspect-ratio: 1) {
+  .knob {
+    padding-bottom: 15%;
+  }
+  .capsule {
+    padding-bottom: 38%;
+  }
+}
 .knob::before {
   content: '';
   position: absolute;
@@ -497,6 +506,7 @@ button.knob:active {
   margin-left: auto;
 }
 .ticket .prize-art {
+  width: min(100%, 32vh, 285px); /* iOS 15.3 以下不認得 dvh */
   width: min(100%, 32dvh, 285px);
   margin: 0 auto 18px;
   border-radius: 50%;
@@ -562,6 +572,7 @@ body:has(.demo[open]) {
   overflow: hidden;
 }
 form .machine {
+  width: min(100%, 34vh);
   width: min(100%, 34dvh);
   margin: auto;
 }

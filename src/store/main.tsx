@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
 import {
   api,
+  claimRequest,
+  hasPending,
   HOURS,
   instructions,
   StoreError,
@@ -19,7 +21,6 @@ import rules from './rules.json'
 import './store.css'
 
 const route = location.pathname.replace(/\/$/, '')
-const pendingKey = 'tsuki.draw.pending'
 const lastKey = 'tsuki.draw.last'
 
 // 電話、日期＋星期、時間不在中間折行（只在渲染層處理，rules.json 文字不動）。
@@ -182,7 +183,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
   const [staff, setStaff] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const formRef = useRef<HTMLFormElement>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
   const [won, setWon] = useState<Ticket>()
   const [revealed, setRevealed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -207,15 +208,12 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
     const code = form.elements.namedItem('code') as HTMLInputElement
     code.value = ''
     setBusy(true)
-    let fresh = false
+    let request: ReturnType<typeof claimRequest> | undefined
     try {
       // 保留未確認的請求編號。輸錯手機後仍能以原號碼重試。
-      const saved = sessionStorage.getItem(pendingKey)
-      const request_id = saved || crypto.randomUUID()
-      fresh = !saved
-      sessionStorage.setItem(pendingKey, request_id)
+      request = claimRequest(String(fields.get('phone')))
       const result = await api<Ticket>('draw', {
-        request_id,
+        request_id: request.id,
         phone: fields.get('phone'),
         code: fields.get('code'),
         line_bonus: fields.has('bonus'),
@@ -235,7 +233,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
       })
       try {
         sessionStorage.setItem(lastKey, result.play_id)
-        sessionStorage.removeItem(pendingKey)
+        request.settle()
       } catch {
         location.replace(ticketUrl(result.play_id))
         return
@@ -249,8 +247,8 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
       setBusy(false)
       trackStore('store_draw_error', { error_code: err instanceof StoreError ? err.code : 'storage' })
       // 全新的請求被明確拒絕＝沒抽成，不用留編號；接續斷線的請求則一律保留。
-      if (fresh && err instanceof StoreError && err.rejected)
-        sessionStorage.removeItem(pendingKey)
+      if (request?.fresh && err instanceof StoreError && err.rejected)
+        request.settle()
       setError(
         err instanceof StoreError ? err.message : '請允許瀏覽器暫存後再試。',
       )
@@ -281,7 +279,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
       </>
     )
   return (
-    <form ref={formRef} onSubmit={submit} autoComplete="off">
+    <form onSubmit={submit} autoComplete="off">
       <DrawProgress step={staff ? 1 : 0} />
       <h1 ref={heading} tabIndex={-1}>{staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
       <div hidden={staff}>
@@ -343,7 +341,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         <>
           <Machine
             busy={busy}
-            onTurn={() => formRef.current?.requestSubmit()}
+            onTurn={() => submitRef.current?.click()}
           />
           <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。</p>
           {first && (
@@ -368,7 +366,8 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="primary">
+      {/* 旋鈕也是按這顆；iOS 15 以下沒有 form.requestSubmit。 */}
+      <button ref={submitRef} disabled={busy} className="primary">
         {busy ? '正在確認結果…' : staff ? '轉扭蛋' : '下一步'}
         {staff ? <RotateCw /> : <ArrowRight />}
       </button>
@@ -403,10 +402,11 @@ function Activity() {
       </>
     )
   if (!campaign) return <p role="status">讀取活動中…</p>
-  let last, pending
+  let last
+  let pending = false
   try {
     last = sessionStorage.getItem(lastKey)
-    pending = sessionStorage.getItem(pendingKey)
+    pending = hasPending()
   } catch {
     /* submit handles blocked storage */
   }
@@ -488,6 +488,12 @@ function Activity() {
                 }[campaign.status]
               }
             </h2>
+          )}
+          {/* 打烊前已抽成但斷線：仍可用原號碼取回結果，伺服器不會讓人重新抽。 */}
+          {pending && campaign.status !== 'open' && (
+            <button className="primary" onClick={() => start('return')}>
+              查看剛才的抽獎結果 <ArrowRight />
+            </button>
           )}
           {campaign.status !== 'open' && campaign.status !== 'ended' && (
             <p>

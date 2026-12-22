@@ -119,6 +119,12 @@ try {
   await hours({ closed_days: [], special_closures: [day] }); check('臨時店休不給認證碼', (await call('staff-today', {}, staff)).error === 'store_closed')
   check('臨時店休同步關閉活動頁', (await event()).status === 'closed')
   check('已發的認證碼不能在臨時店休抽獎', (await draw('0912000088')).error === 'store_closed')
+  const late = await draw('0912-000-001', { request_id: id, code: '', profile: undefined })
+  check('打烊後同編號同手機拿回原結果', late.ok && late.play_id === a.play_id && late.prize_id === a.prize_id && late.raffle_tickets === a.raffle_tickets, late)
+  const peek = await draw('0912000002', { request_id: id })
+  check('打烊後別人用同編號看不到結果', peek.error === 'store_closed' && !('play_id' in peek), peek)
+  check('打烊後新編號不能抽', (await draw('0912000001', { request_id: randomUUID() })).error === 'store_closed')
+  check('打烊後重試沒有多抽', (await store.sql('SELECT count(*) FROM public.store_plays')) === '3')
   check('臨時店休不能領生日禮', (await call('staff-birthday', { phone: '0912000001' }, staff)).error === 'store_closed')
   await hours({ closed_days: [] })
   ip = '10.0.0.5'

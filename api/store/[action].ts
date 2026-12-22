@@ -94,10 +94,25 @@ async function event({ db }: Context): Promise<Json> {
   }
 }
 
+/** 斷線重送：同編號而且同一支手機才回原本的結果；只查不抽，編號不對或不是本人都當作沒有。 */
+async function findDrawn(db: AdminClient, requestId: string, phone: string): Promise<Json | null> {
+  const { data: row, error } = await db.from('store_plays').select(`${PLAY_COLUMNS},member_id`).eq('request_id', requestId).maybeSingle()
+  if (error) throw error
+  if (!row) return null
+  const [current, member] = await Promise.all([
+    findEvent(db), db.from('store_members').select('id').eq('id', row.member_id).eq('phone', phone).maybeSingle(),
+  ])
+  if (member.error) throw member.error
+  return member.data && current?.id === row.event_id ? { ok: true, ...ticket(row), replayed: true } : null
+}
+
 async function draw({ req, body, config, db }: Context): Promise<Json> {
   const phone = normalizePhone(body.phone)
   if (!phone) return fail('bad_phone')
   if (typeof body.request_id !== 'string' || !UUID.test(body.request_id)) return fail('bad_request')
+  // 先找已抽成的結果，再看營業時間：打烊前抽成但斷線的客人，打烊後仍拿得回來
+  const drawn = await findDrawn(db, body.request_id, phone)
+  if (drawn) return drawn
   let profile: Json | null = null
   if (body.profile && typeof body.profile === 'object') {
     const p = body.profile as Json
