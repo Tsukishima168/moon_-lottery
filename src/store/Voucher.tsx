@@ -3,6 +3,7 @@ import { PrizeArt } from './PrizeArt'
 import {
   api,
   instructions,
+  nextOpenDay,
   StoreError,
   ticketUrl,
   today,
@@ -82,7 +83,9 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
   const day = today()
   const expired = ticket.expires_on && day > ticket.expires_on
   const early = ticket.redeem_from && day < ticket.redeem_from
-  const startsTomorrow = ticket.redeem_from && Date.parse(ticket.redeem_from) - Date.parse(day) === 86_400_000
+  // 可兌換日遇到店休時，顯示下一個營業日，避免客人白跑。
+  const opensOn = ticket.redeem_from && nextOpenDay(ticket.redeem_from)
+  const startsTomorrow = opensOn && Date.parse(opensOn) - Date.parse(day) === 86_400_000
   return (
     <>
       <article className="ticket">
@@ -92,14 +95,17 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
           <p>願你今天的日子，像剛出爐的甜點一樣溫暖。</p>
         )}
         {ticket.raffle_tickets > 0 && (
-          <p>已登記期末摸彩券 {ticket.raffle_tickets} 張</p>
+          <>
+            <p>已登記期末摸彩券 {ticket.raffle_tickets} 張</p>
+            <p>不用另外領。2027/2/20（六）19:30 在月島 Instagram 直播，抽出 9 吋千層蛋糕 1 個。</p>
+          </>
         )}
         {ticket.redeem_from && (
           <>
             <p>{instructions[ticket.prize_id]}</p>
             <small>兌換期限</small>
             <b>
-              {ticket.redeem_from} ～ {ticket.expires_on}
+              {opensOn} ～ {ticket.expires_on}
             </b>
             <h2 aria-live="polite">
               {ticket.redeemed
@@ -109,8 +115,10 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                   : ticket.prize_id === 'basque'
                     ? '請提前 3 天預約取貨'
                     : early
-                      ? (startsTomorrow ? '明天起可兌換' : `${ticket.redeem_from} 起可兌換`)
-                      : '現在可兌換'}
+                      ? (startsTomorrow ? '明天起可兌換' : `${opensOn} 起可兌換`)
+                      : nextOpenDay(day) !== day
+                        ? `今天店休，${nextOpenDay(day)} 起可兌換`
+                        : '現在可兌換'}
             </h2>
             {ticket.prize_id === 'basque' && !ticket.redeemed && !expired && (
               <>
@@ -167,7 +175,11 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
             <ClaimQR key={id} id={id} />
             {confirming ? (
               <form onSubmit={redeem}>
-                <p>拿到獎品後再按。核銷後不能復原。</p>
+                <p role="alert"><b>還沒拿到獎品，請先不要按。</b>核銷後這張券就用掉了，不能復原。</p>
+                <label>
+                  <input type="checkbox" required />
+                  獎品已經交付
+                </label>
                 <label>
                   今日驗證碼（已登入店員可留空）
                   <input

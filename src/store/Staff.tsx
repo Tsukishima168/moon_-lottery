@@ -101,7 +101,8 @@ export function Staff() {
     event.preventDefault()
     const form = event.currentTarget
     const data = Object.fromEntries(new FormData(form))
-    form.reset()
+    // 只清密碼；補發、生日禮打錯一碼時，其他欄位要留著改（成功後表單會自己關掉或保留供核對）。
+    if (!logged) form.reset()
     void act(mode ?? 'login', data)
   }
   if (!ready) return <p>正在確認登入狀態…</p>
