@@ -35,6 +35,8 @@ export default defineConfig(() => {
       host: '0.0.0.0',
     },
     build: {
+      // Vite 8 預設只支援 iOS 16.4 以上：會把 max-width 斷點改寫成 (width<=799px)，舊 iPhone 讀不懂，手機版面整段失效。
+      target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
       rollupOptions: {
         input: ['index.html', 'store.html'],
         output: {

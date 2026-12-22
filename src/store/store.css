@@ -243,6 +243,15 @@ input[type='checkbox'] {
   border: 0;
   border-radius: 50%;
 }
+/* iOS 14 沒有 aspect-ratio，用內距撐出高度，旋鈕和扭蛋才按得到 */
+@supports not (aspect-ratio: 1) {
+  .knob {
+    padding-bottom: 15%;
+  }
+  .capsule {
+    padding-bottom: 38%;
+  }
+}
 .knob::before {
   content: '';
   position: absolute;
@@ -497,6 +506,7 @@ button.knob:active {
   margin-left: auto;
 }
 .ticket .prize-art {
+  width: min(100%, 32vh, 285px); /* iOS 15.3 以下不認得 dvh */
   width: min(100%, 32dvh, 285px);
   margin: 0 auto 18px;
   border-radius: 50%;
@@ -562,6 +572,7 @@ body:has(.demo[open]) {
   overflow: hidden;
 }
 form .machine {
+  width: min(100%, 34vh);
   width: min(100%, 34dvh);
   margin: auto;
 }
@@ -648,6 +659,23 @@ header a {
   }
   .campaign p {
     font-size: clamp(14px, 4.2vw, 18px);
+  }
+}
+/* 320 寬的小手機：縮小主圖，讓主按鈕進首屏。只看寬度，網址列收合時才不會跳。 */
+@media (max-width: 359px) {
+  .campaign .machine {
+    width: 62%;
+    margin: 0 auto;
+  }
+  .intro > h1 {
+    margin-top: 16px;
+  }
+  .dates {
+    margin-bottom: 14px;
+  }
+  .campaign p {
+    line-height: 1.7;
+    margin: 12px 0 14px;
   }
 }
 @media (min-width: 800px) {

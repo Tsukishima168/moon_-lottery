@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
 import {
   api,
+  claimRequest,
+  hasPending,
+  pendingRequest,
   HOURS,
   instructions,
   StoreError,
@@ -11,6 +14,7 @@ import {
   type Campaign,
   type Ticket,
 } from './api'
+import { normalizePhone } from '../../api/_lib/store-phone'
 import { PrizeArt, prizeImage } from './PrizeArt'
 import { Machine } from './Machine'
 import { Staff } from './Staff'
@@ -19,7 +23,6 @@ import rules from './rules.json'
 import './store.css'
 
 const route = location.pathname.replace(/\/$/, '')
-const pendingKey = 'tsuki.draw.pending'
 const lastKey = 'tsuki.draw.last'
 
 // 電話、日期＋星期、時間不在中間折行（只在渲染層處理，rules.json 文字不動）。
@@ -177,45 +180,112 @@ function DrawProgress({ step }: { step: 0 | 1 | 2 }) {
   )
 }
 
-function Draw({ first, back }: { first: boolean; back: () => void }) {
+// recover：目前不能抽獎，只用原手機號碼取回上次的結果，不需要驗證碼。
+function Draw({ first, recover, back }: { first: boolean; recover: boolean; back: () => void }) {
   const [birthday, setBirthday] = useState('')
   const [staff, setStaff] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const formRef = useRef<HTMLFormElement>(null)
+  const [phoneError, setPhoneError] = useState('')
+  const submitRef = useRef<HTMLButtonElement>(null)
   const [won, setWon] = useState<Ticket>()
   const [revealed, setRevealed] = useState(false)
+  // 前幾天抽成但斷線的結果：先給客人看，看完才抽今天的。
+  const [earlier, setEarlier] = useState<{ day: string; ticket: Ticket; settle: () => void }>()
   const heading = useRef<HTMLHeadingElement>(null)
+  const earlierHeading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true })
+    ;(earlierHeading.current ?? heading.current)?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
-  }, [staff, won, revealed])
+  }, [staff, won, revealed, earlier])
   const finish = useCallback(() => setRevealed(true), [])
   const date = today()
   const minor = birthday > String(Number(date.slice(0, 4)) - 18) + date.slice(4)
+  function reveal(result: Ticket, settle: () => void) {
+    trackStore('store_draw_complete', {
+      player_type: first ? 'first' : 'return',
+      prize_id: result.prize_id,
+    })
+    try {
+      sessionStorage.setItem(lastKey, result.play_id)
+      settle()
+    } catch {
+      location.replace(ticketUrl(result.play_id))
+      return
+    }
+    // 網址接下來會帶兌換碼：先停用這一頁的 GA，避免自動瀏覽事件把它送出去。
+    Object.assign(window, { 'ga-disable-G-DM6F27KL8B': true })
+    history.replaceState(null, '', ticketUrl(result.play_id))
+    setWon(result)
+    window.scrollTo(0, 0)
+  }
+  /**
+   * 先處理這支手機還沒確認的抽獎。回傳 true＝停在這裡（有結果要看，或還不能確定）。
+   * 前幾天的編號只取回、不抽；伺服器確定沒有那次抽獎，才清掉並往下走。
+   */
+  async function showUnconfirmed(phone: string): Promise<boolean> {
+    try {
+      for (;;) {
+        const pending = pendingRequest(phone)
+        if (!pending) {
+          if (recover) setError('這支手機在這個分頁沒有等待確認的抽獎，請確認是不是抽獎時填的號碼。')
+          return recover
+        }
+        // 營業中，今天的編號照一般抽獎送出，伺服器會回原本的結果。
+        if (pending.isToday && !recover) return false
+        try {
+          const result = await api<Ticket>('draw', { recover: true, request_id: pending.id, phone })
+          if (pending.isToday) reveal(result, pending.settle)
+          else setEarlier({ day: pending.day, ticket: result, settle: pending.settle })
+          return true
+        } catch (err) {
+          if (!(err instanceof StoreError) || err.code !== 'no_draw' || pending.isToday) throw err
+          pending.settle()
+        }
+      }
+    } catch (err) {
+      setError(err instanceof StoreError ? err.message : '請允許瀏覽器暫存後再試。')
+      return true
+    }
+  }
+  function leaveEarlier() {
+    if (!earlier) return
+    try {
+      sessionStorage.setItem(lastKey, earlier.ticket.play_id)
+      earlier.settle()
+    } catch {
+      /* 清不掉時，下次會再顯示同一個結果，不影響抽獎次數 */
+    }
+    setEarlier(undefined)
+    if (recover && !hasPending()) back()
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     setError('')
+    const form = event.currentTarget
+    const fields = new FormData(form)
+    const phone = form.elements.namedItem('phone') as HTMLInputElement
+    if (!normalizePhone(phone.value)) {
+      setPhoneError(new StoreError('bad_phone').message)
+      phone.focus()
+      return
+    }
+    if (staff) (form.elements.namedItem('code') as HTMLInputElement).value = ''
+    setBusy(true)
+    if (await showUnconfirmed(phone.value)) return setBusy(false)
     if (!staff) {
+      setBusy(false)
       setStaff(true)
       trackStore('store_draw_verify', { player_type: first ? 'first' : 'return' })
       return
     }
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const code = form.elements.namedItem('code') as HTMLInputElement
-    code.value = ''
-    setBusy(true)
-    let fresh = false
+    let request: ReturnType<typeof claimRequest> | undefined
     try {
       // 保留未確認的請求編號。輸錯手機後仍能以原號碼重試。
-      const saved = sessionStorage.getItem(pendingKey)
-      const request_id = saved || crypto.randomUUID()
-      fresh = !saved
-      sessionStorage.setItem(pendingKey, request_id)
+      request = claimRequest(String(fields.get('phone')))
       const result = await api<Ticket>('draw', {
-        request_id,
+        request_id: request.id,
         phone: fields.get('phone'),
         code: fields.get('code'),
         line_bonus: fields.has('bonus'),
@@ -229,28 +299,13 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
             }
           : undefined,
       })
-      trackStore('store_draw_complete', {
-        player_type: first ? 'first' : 'return',
-        prize_id: result.prize_id,
-      })
-      try {
-        sessionStorage.setItem(lastKey, result.play_id)
-        sessionStorage.removeItem(pendingKey)
-      } catch {
-        location.replace(ticketUrl(result.play_id))
-        return
-      }
-      // 網址接下來會帶兌換碼：先停用這一頁的 GA，避免自動瀏覽事件把它送出去。
-      Object.assign(window, { 'ga-disable-G-DM6F27KL8B': true })
-      history.replaceState(null, '', ticketUrl(result.play_id))
-      setWon(result)
-      window.scrollTo(0, 0)
+      reveal(result, request.settle)
     } catch (err) {
       setBusy(false)
       trackStore('store_draw_error', { error_code: err instanceof StoreError ? err.code : 'storage' })
       // 全新的請求被明確拒絕＝沒抽成，不用留編號；接續斷線的請求則一律保留。
-      if (fresh && err instanceof StoreError && err.rejected)
-        sessionStorage.removeItem(pendingKey)
+      if (request?.fresh && err instanceof StoreError && err.rejected)
+        request.settle()
       setError(
         err instanceof StoreError ? err.message : '請允許瀏覽器暫存後再試。',
       )
@@ -281,9 +336,21 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
       </>
     )
   return (
-    <form ref={formRef} onSubmit={submit} autoComplete="off">
-      <DrawProgress step={staff ? 1 : 0} />
-      <h1 ref={heading} tabIndex={-1}>{staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
+    <>
+    {earlier && (
+      <>
+        <h1 ref={earlierHeading} tabIndex={-1}>{shortDate(earlier.day)} 抽中的結果</h1>
+        <p>上次抽完斷線，這是當時抽中的獎。{earlier.ticket.redeem_from ? '離開前請先複製兌換連結保存。' : ''}</p>
+        <Voucher id={earlier.ticket.play_id} initial={earlier.ticket} />
+        <button className="primary" onClick={leaveEarlier}>
+          {recover ? '看完了' : '看完了，繼續抽今天的'} <ArrowRight />
+        </button>
+      </>
+    )}
+    <form onSubmit={submit} autoComplete="off" hidden={Boolean(earlier)}>
+      {!recover && <DrawProgress step={staff ? 1 : 0} />}
+      <h1 ref={heading} tabIndex={-1}>{recover ? '取回抽獎結果' : staff ? '輸入今日驗證碼' : first ? '第一次參加' : '歡迎回來'}</h1>
+      {recover && <p>輸入抽獎時填的手機號碼。這裡只是取回上次的結果，不會再抽一次，也不用驗證碼。</p>}
       <div hidden={staff}>
         <label>
           手機號碼
@@ -291,11 +358,15 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
             name="phone"
             type="tel"
             autoComplete="tel"
-            placeholder="09 00 000 000"
+            placeholder="0912 345 678"
             required
             maxLength={24}
+            aria-invalid={phoneError ? true : undefined}
+            aria-describedby={phoneError ? 'phone-error' : undefined}
+            onChange={() => setPhoneError('')}
           />
         </label>
+        {phoneError && <p role="alert" id="phone-error">{phoneError}</p>}
         {first && (
           <>
             <label>
@@ -343,7 +414,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         <>
           <Machine
             busy={busy}
-            onTurn={() => formRef.current?.requestSubmit()}
+            onTurn={() => submitRef.current?.click()}
           />
           <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。</p>
           {first && (
@@ -368,8 +439,9 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="primary">
-        {busy ? '正在確認結果…' : staff ? '轉扭蛋' : '下一步'}
+      {/* 旋鈕也是按這顆；iOS 15 以下沒有 form.requestSubmit。 */}
+      <button ref={submitRef} disabled={busy} className="primary">
+        {busy ? '正在確認結果…' : recover ? '查看結果' : staff ? '轉扭蛋' : '下一步'}
         {staff ? <RotateCw /> : <ArrowRight />}
       </button>
       <button
@@ -383,6 +455,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
         上一步
       </button>
     </form>
+    </>
   )
 }
 
@@ -402,11 +475,24 @@ function Activity() {
         <button onClick={() => location.reload()}>重新整理</button>
       </>
     )
+  // 先放好標題與主圖的位置，活動資料回來時畫面才不會跳。
+  if (!campaign && route !== '/store/rules')
+    return (
+      <section className="campaign">
+        <Machine />
+        <div className="intro">
+          <h1>月島每日一抽</h1>
+          <div className="dates">&nbsp;</div>
+          <p role="status">讀取活動中…</p>
+        </div>
+      </section>
+    )
   if (!campaign) return <p role="status">讀取活動中…</p>
-  let last, pending
+  let last
+  let pending = false
   try {
     last = sessionStorage.getItem(lastKey)
-    pending = sessionStorage.getItem(pendingKey)
+    pending = hasPending()
   } catch {
     /* submit handles blocked storage */
   }
@@ -446,7 +532,7 @@ function Activity() {
     setMode(next)
   }
   if (mode)
-    return <Draw first={mode === 'first'} back={() => setMode(undefined)} />
+    return <Draw first={mode === 'first'} recover={campaign.status !== 'open'} back={() => setMode(undefined)} />
   return (
     <>
       <section className="campaign">
@@ -461,7 +547,9 @@ function Activity() {
           </div>
           {pending && (
             <p role="alert">
-              上次抽獎尚未確認。請用原手機號碼繼續，並輸入今天的驗證碼。
+              {campaign.status === 'open'
+                ? '上次抽獎尚未確認。請用原手機號碼繼續，先確認上次的結果。'
+                : '上次抽獎尚未確認。現在不能抽獎，但可以用原手機號碼取回結果。'}
             </p>
           )}
           {campaign.status === 'open' ? (
@@ -488,6 +576,12 @@ function Activity() {
                 }[campaign.status]
               }
             </h2>
+          )}
+          {/* 打烊前已抽成但斷線：仍可用原號碼取回結果，伺服器不會讓人重新抽。 */}
+          {pending && campaign.status !== 'open' && (
+            <button className="primary" onClick={() => start('return')}>
+              查看上次的抽獎結果 <ArrowRight />
+            </button>
           )}
           {campaign.status !== 'open' && campaign.status !== 'ended' && (
             <p>

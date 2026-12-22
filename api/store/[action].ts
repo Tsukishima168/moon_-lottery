@@ -15,6 +15,7 @@ import {
 } from '../_lib/store-security.js'
 
 import { storeHours } from '../_lib/store-hours.js'
+import { normalizePhone } from '../_lib/store-phone.js'
 
 async function acceptingVisitors(db: AdminClient) {
   const { day, open } = storeHours(new Date())
@@ -44,12 +45,6 @@ const fail = (error: string): Json => ({ ok: false, error })
 const text = (value: unknown, max = 200) => (typeof value === 'string' ? value.normalize('NFKC').replace(/\p{Cc}/gu, '').trim().slice(0, max) : '')
 const taipeiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-
-/** 0912-345-678、+886 912 345 678、全形數字都轉成 0912345678；不合格回空字串。 */
-function normalizePhone(value: unknown): string {
-  const digits = text(value, 40).replace(/[\s\-().]/g, '').replace(/^\+?886(?=9)/, '0')
-  return /^09\d{8}$/.test(digits) ? digits : ''
-}
 
 async function rpc(db: AdminClient, name: string, args: Json): Promise<Json> {
   const { data, error } = await db.rpc(name, args)
@@ -94,10 +89,27 @@ async function event({ db }: Context): Promise<Json> {
   }
 }
 
+/** 斷線重送：同編號而且同一支手機才回原本的結果；只查不抽，編號不對或不是本人都當作沒有。 */
+async function findDrawn(db: AdminClient, requestId: string, phone: string): Promise<Json | null> {
+  const { data: row, error } = await db.from('store_plays').select(`${PLAY_COLUMNS},member_id`).eq('request_id', requestId).maybeSingle()
+  if (error) throw error
+  if (!row) return null
+  const [current, member] = await Promise.all([
+    findEvent(db), db.from('store_members').select('id').eq('id', row.member_id).eq('phone', phone).maybeSingle(),
+  ])
+  if (member.error) throw member.error
+  return member.data && current?.id === row.event_id ? { ok: true, ...ticket(row), replayed: true } : null
+}
+
 async function draw({ req, body, config, db }: Context): Promise<Json> {
   const phone = normalizePhone(body.phone)
   if (!phone) return fail('bad_phone')
   if (typeof body.request_id !== 'string' || !UUID.test(body.request_id)) return fail('bad_request')
+  // 先找已抽成的結果，再看營業時間：打烊前抽成但斷線的客人，打烊後仍拿得回來
+  const drawn = await findDrawn(db, body.request_id, phone)
+  if (drawn) return drawn
+  // 只取回、不抽。編號不存在或手機不符都回同一句，不能拿來查某支手機有沒有抽過
+  if (body.recover === true) return fail('no_draw')
   let profile: Json | null = null
   if (body.profile && typeof body.profile === 'object') {
     const p = body.profile as Json
