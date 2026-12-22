@@ -97,7 +97,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         {ticket.raffle_tickets > 0 && (
           <>
             <p>已登記期末摸彩券 {ticket.raffle_tickets} 張</p>
-            <p>不用另外領。2027/2/20（六）19:30 在月島 Instagram 直播，抽出 9 吋千層蛋糕 1 個。</p>
+            <p>不用另外領。2027/2/20（六）19:30 起回到活動頁開獎，看看有沒有抽中 9 吋千層蛋糕。</p>
           </>
         )}
         {ticket.redeem_from && (

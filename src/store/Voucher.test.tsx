@@ -38,5 +38,5 @@ it('shows the next business day when the voucher would open on a closed day', ()
   expect(render('2027-01-04T04:00:00Z', false, 'pudding', '2027-01-04')).not.toContain('現在可兌換')
 })
 it('tells blessing winners when the raffle is drawn', () => {
-  expect(render('2027-01-02', false, 'blessing')).toContain('2027/2/20（六）19:30')
+  expect(render('2027-01-02', false, 'blessing')).toContain('2027/2/20（六）19:30 起回到活動頁開獎')
 })
