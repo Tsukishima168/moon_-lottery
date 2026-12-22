@@ -131,10 +131,10 @@ function Rules({ campaign }: { campaign: Campaign }) {
         <h2 id="final-title">期末抽獎</h2>
         <p className="final-date">
           {nowrap('2027/2/20（六）19:30')}
-          <span>月島 Instagram 直播抽出</span>
+          <span>起開放，到活動頁自己開獎</span>
         </p>
         <p>
-          摸彩券會自動登記、活動期間一直累積，不用自己上網抽。期末由店家在直播中一次抽出得獎人。
+          摸彩券會自動登記，活動期間一直累積。時間到了，回到活動頁輸入手機和生日，轉一次扭蛋，就知道有沒有中獎。
         </p>
         <Facts items={rules.finalDraw.map(split)} />
       </section>
