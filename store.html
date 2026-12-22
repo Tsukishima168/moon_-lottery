@@ -58,7 +58,10 @@
         if (/(?:^|; )kw_internal=1(?:;|$)/.test(document.cookie)) gtag('set', { traffic_type: 'internal' });
       } catch (e) { /* 標記失敗不影響追蹤 */ }
       gtag('config', gaId, { send_page_view: true, page_location: pageLocation.toString(), page_title: document.title, site_id: 'gacha_store' });
-      if (path === '/store' && params.get('utm_source') === 'gacha_counter' && params.get('utm_medium') === 'qr') {
+      // 扭蛋機旁 QR（UTM 連結表 2026-12-18）是 store / gacha；gacha_counter 是舊印刷。
+      var isCounterQr = params.get('utm_medium') === 'qr' &&
+        (params.get('utm_source') === 'gacha_counter' || (params.get('utm_source') === 'store' && params.get('utm_content') === 'gacha'));
+      if (path === '/store' && isCounterQr) {
         gtag('event', 'entrance_scan', {
           site_id: 'gacha_store', entrance_source: 'gacha_counter', entrance_medium: 'qr',
           entrance_campaign: pageLocation.searchParams.get('utm_campaign') || undefined

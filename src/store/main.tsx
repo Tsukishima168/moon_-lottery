@@ -40,6 +40,13 @@ const nowrap = (text: string): ReactNode[] => {
   return parts.map((part, i) => <Fragment key={i}>{part}</Fragment>)
 }
 
+// 扭蛋漏斗（GA4）：只送步驟、獎項種類與錯誤代碼，不送姓名、手機、生日或兌換碼。
+// 必須在網址換成兌換碼、停用 GA 之前送出。未載入 GA 的頁面（兌換、店員）不會送。
+function trackStore(event: string, params: Record<string, string> = {}) {
+  const { gtag } = window as { gtag?: (...args: unknown[]) => void }
+  gtag?.('event', event, { site_id: 'gacha_store', ...params, transport_type: 'beacon' })
+}
+
 function Privacy() {
   return (
     <details>
@@ -192,6 +199,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
     setError('')
     if (!staff) {
       setStaff(true)
+      trackStore('store_draw_verify', { player_type: first ? 'first' : 'return' })
       return
     }
     const form = event.currentTarget
@@ -221,6 +229,10 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
             }
           : undefined,
       })
+      trackStore('store_draw_complete', {
+        player_type: first ? 'first' : 'return',
+        prize_id: result.prize_id,
+      })
       try {
         sessionStorage.setItem(lastKey, result.play_id)
         sessionStorage.removeItem(pendingKey)
@@ -235,6 +247,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
       window.scrollTo(0, 0)
     } catch (err) {
       setBusy(false)
+      trackStore('store_draw_error', { error_code: err instanceof StoreError ? err.code : 'storage' })
       // 全新的請求被明確拒絕＝沒抽成，不用留編號；接續斷線的請求則一律保留。
       if (fresh && err instanceof StoreError && err.rejected)
         sessionStorage.removeItem(pendingKey)
@@ -428,6 +441,10 @@ function Activity() {
       </section>
     )
   if (route === '/store/rules') return <Rules campaign={campaign} />
+  const start = (next: 'first' | 'return') => {
+    trackStore('store_draw_start', { player_type: next })
+    setMode(next)
+  }
   if (mode)
     return <Draw first={mode === 'first'} back={() => setMode(undefined)} />
   return (
@@ -454,10 +471,10 @@ function Activity() {
                 <br />
                 抽甜點、飲品優惠，還有機會帶走千層蛋糕。
               </p>
-              <button className="primary" onClick={() => setMode('first')}>
+              <button className="primary" onClick={() => start('first')}>
                 第一次參加（填姓名與生日） <ArrowRight />
               </button>
-              <button onClick={() => setMode('return')}>
+              <button onClick={() => start('return')}>
                 我參加過（只輸手機）
               </button>
             </>
