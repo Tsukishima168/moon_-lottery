@@ -875,3 +875,19 @@ header a {
 .rules details:first-of-type {
   margin-top: 40px;
 }
+
+footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+footer nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

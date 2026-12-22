@@ -424,7 +424,7 @@ function Activity() {
         <p>不需要登入 Passport。是否加入 LINE 或同意行銷，都不影響一般抽獎資格。</p>
         <Privacy />
         <a className="primary" href="/store">回活動頁</a>
-        <a href="https://map.kiwimu.com/menu">先看看甜點目錄</a>
+        <a href="https://map.kiwimu.com/menu?from=gacha_store">先看看甜點目錄</a>
       </>
     )
   if (campaign.status === 'unavailable')
@@ -575,6 +575,31 @@ function Preview({ prizes }: { prizes: Campaign['prizes'] }) {
     </>
   )
 }
+// 其他站的入口。不放在店員頁；from= 讓各站知道客人是從扭蛋活動頁過去的。
+const siteLinks = [
+  ['map', '甜點菜單', 'https://map.kiwimu.com/menu'],
+  ['passport', '我的護照', 'https://passport.kiwimu.com/'],
+  ['kiwimu', '甜點人格測驗', 'https://kiwimu.com/'],
+  ['shop', '線上購買', 'https://shop.kiwimu.com/'],
+  ['canopy', '森林展覽', 'https://canopy.kiwimu.com/'],
+] as const
+function SiteLinks() {
+  return (
+    <footer>
+      <nav aria-label="月島其他網站">
+        {siteLinks.map(([site, label, url]) => (
+          <a
+            key={site}
+            href={`${url}?from=gacha_store`}
+            onClick={() => trackStore('universe_nav_click', { source_site: 'gacha', target_site: site, surface: 'store_footer' })}
+          >
+            {label}
+          </a>
+        ))}
+      </nav>
+    </footer>
+  )
+}
 function App() {
   const [hash, setHash] = useState(location.hash)
   useEffect(() => {
@@ -600,6 +625,7 @@ function App() {
       ) : (
         <Activity />
       )}
+      {route !== '/store/staff' && <SiteLinks />}
     </>
   )
 }
