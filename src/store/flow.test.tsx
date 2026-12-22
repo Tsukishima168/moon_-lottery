@@ -115,6 +115,12 @@ describe('舊 iPhone（沒有 AbortSignal.timeout、crypto.randomUUID、requestS
   })
 })
 
+it('活動資料還沒回來時，標題與主圖已經在版面上', async () => {
+  vi.stubGlobal('fetch', () => new Promise(() => {}))
+  await openStore()
+  expect(document.querySelector('.campaign .machine img')).not.toBeNull()
+})
+
 describe('抽成但回應遺失', () => {
   it('換一支電話能正常抽；原本的人（寫法不同也算）仍拿回自己的結果', async () => {
     const server = drawServer()
@@ -159,6 +165,26 @@ describe('抽成但回應遺失', () => {
     fill('code', '123456')
     await press('轉扭蛋')
     expect(location.hash).toBe('#play-0912345678-2026-12-25')
+  })
+})
+
+describe('第一步檢查手機格式', () => {
+  it.each(['12', '0812345678', '091234567', '09123456789'])('「%s」留在第一步並說清楚', async (bad) => {
+    drawServer()
+    await openStore()
+    await press('我參加過')
+    fill('phone', bad)
+    await press('下一步')
+    expect(page()).not.toContain('輸入今日驗證碼')
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe('手機號碼要 09 開頭、共 10 碼，例如 0912 345 678。')
+  })
+  it.each(['0912 345 678', '0912-345-678', '+886 912 345 678', '０９１２３４５６７８'])('伺服器收的寫法「%s」可以繼續', async (good) => {
+    drawServer()
+    await openStore()
+    await press('我參加過')
+    fill('phone', good)
+    await press('下一步')
+    expect(page()).toContain('輸入今日驗證碼')
   })
 })
 

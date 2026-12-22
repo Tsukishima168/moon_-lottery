@@ -1,3 +1,5 @@
+import { normalizePhone } from '../../api/_lib/store-phone'
+
 export type Prize = {
   id: string
   label: string
@@ -26,7 +28,7 @@ const messages: Record<string, string> = {
   no_entries: '目前沒有符合資格的摸彩券。',
   stale_winner: '領獎進度已更新，請重新查詢。',
   confirm_required: '請先勾選確認事項。',
-  bad_phone: '請確認手機號碼。',
+  bad_phone: '手機號碼要 09 開頭、共 10 碼，例如 0912 345 678。',
   bad_code: '驗證碼不對，請再跟店員確認一次。',
   bad_profile: '請確認姓名與生日。',
   profile_required: '請選第一次參加，填寫完整資料。',
@@ -96,9 +98,8 @@ export const today = () =>
 // 還沒確認結果的抽獎編號，依「台灣日期＋手機」分開存：換人或換日不共用，同一人斷線重試沿用原編號。
 // 只放在這個分頁（sessionStorage），關掉就清除；瀏覽器不准暫存時會丟出錯誤，由呼叫端處理。
 const pendingKey = 'tsuki.draw.pending'
-/** 手機寫法不同（空格、+886、全形）也要算同一人，規則與後端 normalizePhone 相同。 */
-const pendingFor = (phone: string) =>
-  today() + '|' + phone.normalize('NFKC').replace(/[\s\-().]/g, '').replace(/^\+?886(?=9)/, '0')
+/** 手機寫法不同（空格、+886、全形）也要算同一人。 */
+const pendingFor = (phone: string) => today() + '|' + normalizePhone(phone)
 function readPending(): Record<string, string> {
   const raw = sessionStorage.getItem(pendingKey)
   try {

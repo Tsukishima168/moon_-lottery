@@ -22,6 +22,16 @@
   <meta name="twitter:description" content="月島甜點來店扭蛋：當天有消費或取貨，不限金額，每人每天一次，抽甜點、飲品優惠，還有機會帶走千層蛋糕。">
   <meta name="twitter:image" content="https://res.cloudinary.com/dvizdsv4m/image/upload/v1768744157/Enter-03_juymmq.webp">
   <!-- store-meta:end -->
+  <!-- 活動頁主圖先載入，不等活動資料；兌換頁、店員頁、規則頁用不到就不載。 -->
+  <script>
+    if (/^\/store\/?$/.test(location.pathname)) {
+      var hero = document.createElement('link');
+      hero.rel = 'preload';
+      hero.as = 'image';
+      hero.href = '/assets/gacha-green/moon-capsules.webp';
+      document.head.appendChild(hero);
+    }
+  </script>
   <!-- GA4（2026-12-18）：店內扭蛋 QR 掃進來的 /store 與 /store/rules 才送 page_view。
        /store/r（兌換頁，網址 # 後面是兌換碼）與 /store/staff（店員頁）一律不載入 GA。
        page_location 只送「網域＋路徑＋utm_*」，不送其他參數；不送手機、生日或抽獎紀錄。 -->

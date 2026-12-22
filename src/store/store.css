@@ -661,6 +661,23 @@ header a {
     font-size: clamp(14px, 4.2vw, 18px);
   }
 }
+/* 320 寬的小手機：縮小主圖，讓主按鈕進首屏。只看寬度，網址列收合時才不會跳。 */
+@media (max-width: 359px) {
+  .campaign .machine {
+    width: 62%;
+    margin: 0 auto;
+  }
+  .intro > h1 {
+    margin-top: 16px;
+  }
+  .dates {
+    margin-bottom: 14px;
+  }
+  .campaign p {
+    line-height: 1.7;
+    margin: 12px 0 14px;
+  }
+}
 @media (min-width: 800px) {
   main:has(.campaign) {
     width: min(94%, 1120px);

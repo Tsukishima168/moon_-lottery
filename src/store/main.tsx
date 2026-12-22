@@ -13,6 +13,7 @@ import {
   type Campaign,
   type Ticket,
 } from './api'
+import { normalizePhone } from '../../api/_lib/store-phone'
 import { PrizeArt, prizeImage } from './PrizeArt'
 import { Machine } from './Machine'
 import { Staff } from './Staff'
@@ -183,6 +184,7 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
   const [staff, setStaff] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [phoneError, setPhoneError] = useState('')
   const submitRef = useRef<HTMLButtonElement>(null)
   const [won, setWon] = useState<Ticket>()
   const [revealed, setRevealed] = useState(false)
@@ -199,6 +201,12 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
     if (busy) return
     setError('')
     if (!staff) {
+      const phone = event.currentTarget.elements.namedItem('phone') as HTMLInputElement
+      if (!normalizePhone(phone.value)) {
+        setPhoneError(new StoreError('bad_phone').message)
+        phone.focus()
+        return
+      }
       setStaff(true)
       trackStore('store_draw_verify', { player_type: first ? 'first' : 'return' })
       return
@@ -289,11 +297,15 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
             name="phone"
             type="tel"
             autoComplete="tel"
-            placeholder="09 00 000 000"
+            placeholder="0912 345 678"
             required
             maxLength={24}
+            aria-invalid={phoneError ? true : undefined}
+            aria-describedby={phoneError ? 'phone-error' : undefined}
+            onChange={() => setPhoneError('')}
           />
         </label>
+        {phoneError && <p role="alert" id="phone-error">{phoneError}</p>}
         {first && (
           <>
             <label>
@@ -400,6 +412,18 @@ function Activity() {
         <p role="alert">{error}</p>
         <button onClick={() => location.reload()}>重新整理</button>
       </>
+    )
+  // 先放好標題與主圖的位置，活動資料回來時畫面才不會跳。
+  if (!campaign && route !== '/store/rules')
+    return (
+      <section className="campaign">
+        <Machine />
+        <div className="intro">
+          <h1>月島每日一抽</h1>
+          <div className="dates">&nbsp;</div>
+          <p role="status">讀取活動中…</p>
+        </div>
+      </section>
     )
   if (!campaign) return <p role="status">讀取活動中…</p>
   let last

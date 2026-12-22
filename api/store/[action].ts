@@ -15,6 +15,7 @@ import {
 } from '../_lib/store-security.js'
 
 import { storeHours } from '../_lib/store-hours.js'
+import { normalizePhone } from '../_lib/store-phone.js'
 
 async function acceptingVisitors(db: AdminClient) {
   const { day, open } = storeHours(new Date())
@@ -44,12 +45,6 @@ const fail = (error: string): Json => ({ ok: false, error })
 const text = (value: unknown, max = 200) => (typeof value === 'string' ? value.normalize('NFKC').replace(/\p{Cc}/gu, '').trim().slice(0, max) : '')
 const taipeiToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
-
-/** 0912-345-678、+886 912 345 678、全形數字都轉成 0912345678；不合格回空字串。 */
-function normalizePhone(value: unknown): string {
-  const digits = text(value, 40).replace(/[\s\-().]/g, '').replace(/^\+?886(?=9)/, '0')
-  return /^09\d{8}$/.test(digits) ? digits : ''
-}
 
 async function rpc(db: AdminClient, name: string, args: Json): Promise<Json> {
   const { data, error } = await db.rpc(name, args)
