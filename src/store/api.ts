@@ -79,6 +79,18 @@ export const today = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(
     new Date(),
   )
+const CLOSED_DATES = ['2027-01-21', '2027-01-22']
+const EXTRA_OPEN_DATES = ['2027-02-08']
+/** 從這天起算的第一個營業日。只用在顯示；能不能兌換仍由伺服器決定。日期與 main.tsx 的店休說明一致。 */
+export function nextOpenDay(day: string): string {
+  const date = new Date(day + 'T00:00:00Z')
+  for (let i = 0; i < 14; i++) {
+    const key = date.toISOString().slice(0, 10)
+    if (EXTRA_OPEN_DATES.includes(key) || (!CLOSED_DATES.includes(key) && date.getUTCDay() !== 1)) return key
+    date.setUTCDate(date.getUTCDate() + 1)
+  }
+  return day
+}
 export const ticketUrl = (id: string) => location.origin + '/store/r#' + id
 export const HOURS = '週二至五 13:00–18:00、週六 11:00–19:00、週日 11:00–18:00'
 export const instructions: Record<string, string> = {

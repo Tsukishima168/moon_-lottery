@@ -320,8 +320,9 @@ function Draw({ first, back }: { first: boolean; back: () => void }) {
               target="_blank"
               rel="noreferrer"
             >
-              加入月島 LINE@（選填）
+              加入月島 LINE@（選填，首抽多送 1 張摸彩券）
             </a>
+            <p>加入後給店員看一下，下一步記得勾選加送。</p>
           </>
         )}
       </div>
