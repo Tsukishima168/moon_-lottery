@@ -54,8 +54,8 @@ const ASSETS = {
   passportUrl: 'https://passport.kiwimu.com',
   heroDesktop: '/assets/gacha-green/hero-desktop-9278df2b7c.webp',
   heroMobile: '/assets/gacha-green/hero-mobile-d7578411bf.webp',
-  wheel: '/assets/gacha-green/wheel-ed6e052bf4.webp',
-  blessing: '/assets/gacha-green/blessing-841d2d20d0.webp',
+  wheel: '/assets/gacha-green/wheel-800-c8161dc08c.webp',
+  blessing: '/assets/gacha-green/blessing-480-a13a3c9d07.webp',
 };
 const MEMBER_JOURNEY_URL = buildFromUrl(ASSETS.passportUrl, 'gacha_member_return', {
   screen: 'passport', tab: 'journey', journey_mode: 'online',

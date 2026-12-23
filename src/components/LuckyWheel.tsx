@@ -132,7 +132,7 @@ const LuckyWheel: React.FC<LuckyWheelProps> = ({ onClose, onPointsChange, onToas
   return (
     <GreenDialog open wide title="幸運轉盤" description="一顆扭蛋，一份小驚喜。" onClose={onClose} closeDisabled={isSpinning} returnFocusRef={exitFocusRef} titleFocusRef={wheelTitleRef}>
       <div className="gacha-wheel-layout">
-        <div className="gacha-wheel-art"><motion.img src="/assets/gacha-green/wheel-ed6e052bf4.webp" alt="綠色扭蛋機，裝著奶油白、森林綠與柔金色的小球。" width="1254" height="1254" animate={isSpinning && !reduceMotion ? { rotate: [0, -2, 2, 0] } : { rotate: 0 }} transition={{ duration: 0.7, repeat: isSpinning && !reduceMotion ? Infinity : 0 }} /></div>
+        <div className="gacha-wheel-art"><motion.img src="/assets/gacha-green/wheel-800-c8161dc08c.webp" alt="綠色扭蛋機，裝著奶油白、森林綠與柔金色的小球。" width="800" height="800" decoding="async" animate={isSpinning && !reduceMotion ? { rotate: [0, -2, 2, 0] } : { rotate: 0 }} transition={{ duration: 0.7, repeat: isSpinning && !reduceMotion ? Infinity : 0 }} /></div>
         <div className="gacha-wheel-controls">
           <p className="gacha-eyebrow">02 / CAPSULE GAME</p><h3>想玩，就多轉一回。</h3>
           <p>每次使用 {WHEEL_CONFIG.costPerSpin} 本機遊戲積分。<br />開始前，先看看獎品與機率。</p>
