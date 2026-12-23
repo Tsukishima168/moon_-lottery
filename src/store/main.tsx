@@ -19,11 +19,16 @@ import { PrizeArt, prizeImage } from './PrizeArt'
 import { Machine } from './Machine'
 import { Staff } from './Staff'
 import { Voucher } from './Voucher'
+import { syncAttributionFromUrl } from '../lib/attribution'
 import rules from './rules.json'
 import './store.css'
 
 const route = location.pathname.replace(/\/$/, '')
 const lastKey = 'tsuki.draw.last'
+
+// 店內 QR 掃進來先到這頁：把來源記到五站共用的 kw_attr，之後去菜單或商城下單才認得出是哪張 QR。
+// 兌換頁與店員頁不記。只存行銷來源，不含客人資料；失敗時函式會自己略過，不影響抽獎。
+if (route === '/store' || route === '/store/rules') syncAttributionFromUrl()
 
 // 電話、日期＋星期、時間不在中間折行（只在渲染層處理，rules.json 文字不動）。
 const NOWRAP = /\d{2,4}-\d{3}-\d{4}|(?:\d{4}\/)?\d{1,2}\/\d{1,2}(?:（.）)?(?:\s?\d{1,2}:\d{2}(?:–\d{1,2}:\d{2})?)?/g
