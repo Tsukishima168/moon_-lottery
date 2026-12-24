@@ -7,10 +7,10 @@
     "node": "24.x"
   },
   "scripts": {
-    "test": "node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs && node scripts/test-store-api.mjs && node scripts/test-ga-reserved-keys.mjs && node scripts/test-store-build.mjs && vitest run src/store/Voucher.test.tsx src/store/flow.test.tsx",
+    "test": "node scripts/test-sitemap-lastmod.mjs && node scripts/check-entry-from.mjs && node scripts/test-line-share.mjs && node scripts/test-pwa-consent.mjs && node scripts/test-saved-fortune.mjs && node scripts/test-store-api.mjs && node scripts/test-ga-reserved-keys.mjs && node scripts/test-store-build.mjs && vitest run src/store/Voucher.test.tsx src/store/flow.test.tsx",
     "dev": "vite",
     "dev:store": "node scripts/store-dev-env.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/sitemap-lastmod.mjs",
     "preview": "vite preview",
     "test:economy": "vitest run src/lib/economy.test.ts wheelService.test.ts"
   },
