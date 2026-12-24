@@ -119,7 +119,7 @@ export default defineConfig(() => {
         manifest: {
           name: '月島・遊戲中心',
           short_name: '月島遊戲中心',
-          description: '每天免費收下一份 Kiwimu 祝福，也可以用本機遊戲積分參與幸運轉盤。券與印章為預覽，實體兌換尚未開放。',
+          description: '每天免費收下一份 Kiwimu 祝福，再帶走一件今天做得到的小事。實體兌換尚未開放。',
           theme_color: '#1F2F1F',
           background_color: '#F5F0E8',
           display: 'standalone',
