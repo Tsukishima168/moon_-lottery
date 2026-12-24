@@ -635,6 +635,9 @@ header a {
   background: transparent;
   margin: 14px 0;
 }
+.intro > button svg {
+  flex-shrink: 0;
+}
 .intro > .primary {
   background: #0a3c2b;
 }
@@ -659,6 +662,13 @@ header a {
   }
   .campaign p {
     font-size: clamp(14px, 4.2vw, 18px);
+  }
+}
+/* 375–420 寬手機：「第一次參加（填姓名與生日）」調小字級與字距，避免 13 字＋箭頭斷成兩行。 */
+@media (max-width: 420px) {
+  .intro > button {
+    font-size: 17px;
+    letter-spacing: 0.04em;
   }
 }
 /* 320 寬的小手機：縮小主圖，讓主按鈕進首屏。只看寬度，網址列收合時才不會跳。 */
