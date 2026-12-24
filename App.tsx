@@ -1,7 +1,7 @@
 import { useMemberBalance } from "./src/lib/useMemberBalance";
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Coins, LogOut, MessageCircle, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Coins, LogOut, MessageCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { getDeviceId, getPointsBalance, addPoints, buildPassportSyncUrl, consumePassportSyncAck, getPendingPassportSync, PointAction } from './pointsSystem';
 import { hasSupabaseEnv, supabase } from './src/lib/supabase';
 import LuckyWheel from './src/components/LuckyWheel';
@@ -103,11 +103,13 @@ function EventModal({ prize, fortune, totalPoints, onClose, onGoToStore, onShare
         <div className="gacha-small-story"><p className="gacha-eyebrow">像這樣的一天</p><p>{fortune.example}</p></div>
         <div className="gacha-small-action"><Sparkles size={18} aria-hidden="true" /><div><strong>今天，試著做一件小事</strong><p>{fortune.action}</p></div></div>
         <div className="gacha-reward-line"><span>今日收下 <strong>+{prize.points} P</strong></span><span>本機餘額 <strong>{totalPoints} P</strong></span></div>
-        <p className="gacha-fine-print">祝福是生活小提醒。遊戲積分餘額以這個裝置為準，異動也會嘗試記錄到月島資料庫（僅供紀錄，無法用來找回餘額）；按「查看護照紀錄」時，搖珠積分會帶到會員護照（單次與每日設有上限，超過的部分會作廢），轉盤積分不會。</p>
-        <div className="gacha-dialog-actions">
+        <p className="gacha-fine-print">積分存在這個裝置，按「查看護照紀錄」可以帶到會員護照，上限請看遊戲說明。</p>
+        <div className="gacha-fortune-primary">
           <button type="button" className="gacha-button gacha-button-green" onClick={onClose}>收下今天的祝福 <ArrowRight size={18} aria-hidden="true" /></button>
+        </div>
+        <div className="gacha-dialog-actions">
           <button type="button" className="gacha-button gacha-button-outline" onClick={share} disabled={sharing}><MessageCircle size={18} aria-hidden="true" />{sharing ? '準備分享中…' : '分享給 LINE 好友'}</button>
-          <button type="button" className="gacha-text-button" onClick={onGoToStore}>查看護照紀錄 <ArrowRight size={16} aria-hidden="true" /></button>
+          <button type="button" className="gacha-text-button" onClick={onGoToStore}>查看護照紀錄 <ArrowUpRight size={16} aria-hidden="true" /></button>
         </div>
       </div>
     </GreenDialog>
@@ -548,7 +550,7 @@ export default function App() {
             <img src={ASSETS.wheel} alt="" width="160" height="160" loading="lazy" />
             <div><p className="gacha-eyebrow">想多玩一回時</p><h2>幸運轉盤</h2><p className="gacha-teaser-note">30 本機積分／次 · 券與印章為預覽</p><button type="button" ref={wheelButtonRef} className="gacha-button gacha-button-outline" onClick={() => setShowWheelModal(true)}>先看看轉盤 <ArrowRight size={18} aria-hidden="true" /></button></div>
           </div>
-          <div className="gacha-little-note"><div><p className="gacha-eyebrow">你的月島日常</p><h2>回會員中心</h2><p>查看集章進度，挑下一件想做的小事。</p><a className="gacha-member-return" href={MEMBER_JOURNEY_URL} onClick={() => trackOutboundClick(MEMBER_JOURNEY_URL, 'member_journey', { entrySurface: 'gacha_member_return', destinationType: 'member_journey' })}>查看我的集章 <ArrowRight size={16} aria-hidden="true" /></a></div><img src={ASSETS.blessing} alt="" width="90" height="110" loading="lazy" /></div>
+          <div className="gacha-little-note"><div><p className="gacha-eyebrow">你的月島日常</p><h2>回會員中心</h2><p>查看集章進度，挑下一件想做的小事。</p><a className="gacha-member-return" href={MEMBER_JOURNEY_URL} onClick={() => trackOutboundClick(MEMBER_JOURNEY_URL, 'member_journey', { entrySurface: 'gacha_member_return', destinationType: 'member_journey' })}>查看我的集章 <ArrowUpRight size={16} aria-hidden="true" /></a></div><img src={ASSETS.blessing} alt="" width="90" height="110" loading="lazy" /></div>
         </section>
       </main>
 
@@ -562,8 +564,8 @@ export default function App() {
           <section><span className="gacha-tag">每日免費</span><h3>今天先收一份祝福</h3><p>不必登入，每天可以免費搖一次。結果包含一份祝福、生活例子、小行動，以及 5–200 本機遊戲積分。</p><p>例如抽到「留一點空白」，可以試著在行程裡留十五分鐘散步。當天再按一次會重看同一份結果，不會再抽或加分。</p><p>每日次數與積分保留在這個瀏覽器；清除紀錄或換裝置後，無法從其他裝置找回。</p></section>
           <section><span className="gacha-tag">每次 30P</span><h3>還想玩，再開轉盤</h3><p>先查看獎品與機率，按下「轉一次」才會使用 30 本機遊戲積分。積分不足時，可以先玩每日免費搖珠；抽到免費機會，下一次便不扣積分。</p><p>券與印章目前為預覽，尚不能折抵、兌換或完成會員集章。</p></section>
           <details className="gacha-daily-prizes"><summary>查看每日搖珠的機率 <span>6 種小球</span></summary><div className="gacha-prize-list">{POINT_PRIZES.map((prize) => <div key={prize.id}><span>{prize.label}<small>+{prize.points} P</small></span><strong>{prize.weight}%</strong></div>)}</div></details>
-          <aside className="gacha-small-action"><Coins size={18} aria-hidden="true" /><div><strong>兩種積分，各自累計</strong><p>這裡顯示的是本機遊戲積分：餘額存在這個瀏覽器，每筆異動也會嘗試記錄到月島資料庫，但那只是紀錄，清除瀏覽器資料或換裝置後無法用它找回餘額。按「查看護照紀錄」時，每日搖珠的積分會帶到會員護照（單次與每日設有上限，超過的部分會作廢），幸運轉盤的積分不會。實體兌換尚未開放，不能將本機餘額當成到店兌換憑證。</p></div></aside>
-          <button type="button" className="gacha-button gacha-button-outline" onClick={handleGoToStoreFromBar}>查看護照紀錄 <ArrowRight size={18} aria-hidden="true" /></button>
+          <aside className="gacha-small-action"><Coins size={18} aria-hidden="true" /><div><strong>兩種積分，各自累計</strong><p>這裡顯示的是本機遊戲積分，存在這個瀏覽器；清除瀏覽器資料或換裝置後就找不回來（月島會留一份異動紀錄，但不能用來找回餘額）。按「查看護照紀錄」時，每日搖珠的積分會帶到會員護照（單次最多 400、24 小時內最多 600，超過的部分會作廢），幸運轉盤的積分不會。實體兌換尚未開放，不能將本機餘額當成到店兌換憑證。</p></div></aside>
+          <button type="button" className="gacha-button gacha-button-outline" onClick={handleGoToStoreFromBar}>查看護照紀錄 <ArrowUpRight size={18} aria-hidden="true" /></button>
           <button type="button" className="gacha-button gacha-button-green" onClick={() => setShowRules(false)}>我知道了，回到遊戲</button>
         </div>
       </GreenDialog>

@@ -102,7 +102,8 @@ button:disabled { cursor: not-allowed; }
 .gacha-dialog-wide { width: min(900px, calc(100% - 48px)); }
 .gacha-dialog-overlay-nested { z-index: 102; }
 .gacha-dialog-nested { z-index: 103; }
-.gacha-dialog-header { position: sticky; top: 0; z-index: 1; background: var(--paper); padding-bottom: 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+/* 負的 top＋上內距：標題列貼齊視窗頂，捲動時內容不會從標題上方露出 */
+.gacha-dialog-header { position: sticky; top: -28px; z-index: 2; background: var(--paper); margin-top: -28px; padding: 28px 0 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .gacha-dialog-header h2 { font-size: 22px; font-weight: 700; line-height: 1.5; margin: 0 0 7px; }
 .gacha-dialog-header h2:focus { outline: none; }
 .gacha-dialog-header p { font-size: 13px; line-height: 1.8; color: var(--moon-muted); margin: 0; }
@@ -124,6 +125,9 @@ button:disabled { cursor: not-allowed; }
 .gacha-reward-line strong { font-family: 'JetBrains Mono', monospace; font-size: 16px; color: var(--forest); }
 .gacha-fine-print { font-size: 12px; color: var(--moon-muted); line-height: 1.85; margin: 10px 0; }
 .gacha-dialog-actions { display: grid; gap: 10px; margin-top: 22px; }
+/* 祝福內容比手機畫面長：主按鈕貼在視窗底部，不用捲到底也按得到。負的 bottom＝抵掉 .gacha-dialog 的下內距，底下才不會透出內容 */
+.gacha-fortune-primary { position: sticky; bottom: -28px; z-index: 1; display: grid; margin-top: 12px; padding-block: 10px 16px; background: var(--paper); box-shadow: 0 -14px 14px -6px var(--paper); }
+.gacha-fortune-primary + .gacha-dialog-actions { margin-top: 0; }
 .gacha-text-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 0; background: transparent; color: var(--forest); font-size: 13px; text-underline-offset: 5px; }
 .gacha-text-button:hover { text-decoration: underline; }
 .gacha-text-button:disabled { opacity: .6; }
@@ -216,7 +220,8 @@ button:disabled { cursor: not-allowed; }
   .gacha-footer p { line-height: 1.9; }
   .gacha-footer-brand { margin: 8px 0 0; font-size: 12px; }
   .gacha-dialog { width: calc(100% - 24px); border-radius: 20px; padding: 22px 18px; max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px)); }
-  .gacha-dialog-header { gap: 10px; margin-bottom: 20px; }
+  .gacha-fortune-primary { bottom: -22px; }
+  .gacha-dialog-header { top: -22px; margin-top: -22px; padding-top: 22px; gap: 10px; margin-bottom: 20px; }
   .gacha-dialog-header h2 { font-size: 20px; }
   .gacha-fortune h3 { font-size: 21px; margin-bottom: 18px; }
   .gacha-wheel-layout { grid-template-columns: 1fr; gap: 20px; }
