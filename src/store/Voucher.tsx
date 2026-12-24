@@ -83,6 +83,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
   const day = today()
   const expired = ticket.expires_on && day > ticket.expires_on
   const early = ticket.redeem_from && day < ticket.redeem_from
+  const closedToday = nextOpenDay(day) !== day
   // 可兌換日遇到店休時，顯示下一個營業日，避免客人白跑。
   const opensOn = ticket.redeem_from && nextOpenDay(ticket.redeem_from)
   const startsTomorrow = opensOn && Date.parse(opensOn) - Date.parse(day) === 86_400_000
@@ -116,7 +117,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                     ? '請提前 3 天預約取貨'
                     : early
                       ? (startsTomorrow ? '明天起可兌換' : `${opensOn} 起可兌換`)
-                      : nextOpenDay(day) !== day
+                      : closedToday
                         ? `今天店休，${nextOpenDay(day)} 起可兌換`
                         : '現在可兌換'}
             </h2>
@@ -144,7 +145,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         )}
       </article>
       {ticket.redeem_from && !ticket.redeemed && !expired && (
-        early ? (
+        (early || closedToday) ? (
           <>
             <p>
               下次來店使用，請於 {ticket.expires_on} 前（含當日）兌換。關閉頁面前，請先複製兌換連結存到 LINE 或記事本，勿轉傳。

@@ -81,18 +81,29 @@ export function isStaff(req: IncomingMessage, config: StoreConfig, now = Date.no
 }
 
 /**
- * 錯誤次數限制。先寫入一筆「失敗」再計數，同時大量送出也繞不過；驗證通過才把那筆改成成功。
+ * 錯誤次數限制。
+ * 先確認是否已在鎖定期（避免鎖定中重試不斷寫入新時間戳、無限延長 15 分鐘）；
+ * 未達上限才先寫入一筆「失敗」再計數，同時大量送出也繞不過（超額那筆立刻刪除）；驗證通過才把那筆改成成功。
  * 回傳 null＝已達上限。
  */
 export async function reserveAttempt(db: AdminClient, bucket: string, limit: number): Promise<(() => Promise<void>) | null> {
+  const since = new Date(Date.now() - 15 * 60_000).toISOString()
+  const { count: existing, error: preError } = await db.from('staff_auth_attempts')
+    .select('id', { count: 'exact', head: true })
+    .eq('bucket_key', bucket).eq('success', false).gt('attempted_at', since)
+  if (preError || existing === null) throw preError ?? new Error('attempt count unavailable')
+  if (existing >= limit) return null
+
   const { data, error } = await db.from('staff_auth_attempts').insert({ bucket_key: bucket, success: false }).select('id').single()
   if (error) throw error
-  const since = new Date(Date.now() - 15 * 60_000).toISOString()
   const { count, error: countError } = await db.from('staff_auth_attempts')
     .select('id', { count: 'exact', head: true })
     .eq('bucket_key', bucket).eq('success', false).gt('attempted_at', since)
   if (countError || count === null) throw countError ?? new Error('attempt count unavailable')
-  if (count > limit) return null
+  if (count > limit) {
+    await db.from('staff_auth_attempts').delete().eq('id', data.id)
+    return null
+  }
   return async () => {
     const { error: updateError } = await db.from('staff_auth_attempts').update({ success: true }).eq('id', data.id)
     if (updateError) throw updateError
