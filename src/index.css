@@ -90,6 +90,9 @@ button:disabled { cursor: not-allowed; }
 .gacha-game-number { margin-right: 20px; padding-right: 20px; border-right: 1px solid var(--line); font-family: 'JetBrains Mono', monospace; }
 .gacha-little-note { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 160px; border-left: 1px solid var(--line); padding-left: 32px; }
 .gacha-little-note p { margin: 8px 0; font-size: 13px; color: var(--moon-muted); }
+/* 轉盤收起時，「回會員中心」單獨佔滿一列，不留左邊或上面的分隔線 */
+.gacha-discover > .gacha-little-note:only-child { grid-column: 1 / -1; border: 0; padding-inline: 0; }
+@media (min-width: 768px) { .gacha-discover > .gacha-little-note:only-child { justify-content: center; gap: 72px; } }
 .gacha-little-note img { object-fit: contain; width: 130px; height: 110px; flex-shrink: 0; }
 .gacha-discover .gacha-eyebrow { font-family: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Heiti TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', sans-serif; font-size: 12px; letter-spacing: .04em; margin: 0 0 6px; }
 .gacha-footer { border-top: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; column-gap: 28px; row-gap: 10px; padding-block: 16px 14px; color: var(--moon-muted); font-size: 14px; }

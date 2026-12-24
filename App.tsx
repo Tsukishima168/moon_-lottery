@@ -19,6 +19,10 @@ import { trackUtmLanding, trackOutboundClick, buildFromUrl, safeGaParams } from 
 import { resolveEntryFrom, syncAttributionFromUrl } from './src/lib/attribution';
 import { KiwimuToaster, kiwimuToast } from '@/components/kiwimu';
 
+// 幸運轉盤先收起來（2026-12-24）：每次花 30 積分、平均拿回約 15，券與印章也還不能用。
+// 會員點數開放兌換時（規劃 2027 年 3 月）改回 true，並把 index.html、public/llms.txt、metadata.json、vite.config.ts 的介紹一起補回。
+const WHEEL_OPEN: boolean = false;
+
 const trackGtagEvent = (eventName: string, params: Record<string, unknown> = {}) => {
   if (typeof window !== 'undefined' && (window as any).gtag) {
     (window as any).gtag('event', eventName, { site_id: 'gacha', ...safeGaParams(params) });
@@ -546,10 +550,10 @@ export default function App() {
         </section>}
 
         <section className="gacha-discover" aria-label="再逛一下遊戲中心">
-          <div className="gacha-wheel-teaser">
+          {WHEEL_OPEN && <div className="gacha-wheel-teaser">
             <img src={ASSETS.wheel} alt="" width="160" height="160" loading="lazy" />
             <div><p className="gacha-eyebrow">想多玩一回時</p><h2>幸運轉盤</h2><p className="gacha-teaser-note">30 本機積分／次 · 券與印章為預覽</p><button type="button" ref={wheelButtonRef} className="gacha-button gacha-button-outline" onClick={() => setShowWheelModal(true)}>先看看轉盤 <ArrowRight size={18} aria-hidden="true" /></button></div>
-          </div>
+          </div>}
           <div className="gacha-little-note"><div><p className="gacha-eyebrow">你的月島日常</p><h2>回會員中心</h2><p>查看集章進度，挑下一件想做的小事。</p><a className="gacha-member-return" href={MEMBER_JOURNEY_URL} onClick={() => trackOutboundClick(MEMBER_JOURNEY_URL, 'member_journey', { entrySurface: 'gacha_member_return', destinationType: 'member_journey' })}>查看我的集章 <ArrowUpRight size={16} aria-hidden="true" /></a></div><img src={ASSETS.blessing} alt="" width="90" height="110" loading="lazy" /></div>
         </section>
       </main>
@@ -559,18 +563,18 @@ export default function App() {
         <span className="gacha-footer-brand">MOON ISLAND · KIWIMU</span>
       </footer>
 
-      <GreenDialog open={showRules} onClose={() => setShowRules(false)} title="遊戲說明" description="先收一份祝福，再決定要不要多玩一回。" returnFocusRef={rulesButtonRef}>
+      <GreenDialog open={showRules} onClose={() => setShowRules(false)} title="遊戲說明" description={WHEEL_OPEN ? '先收一份祝福，再決定要不要多玩一回。' : '每天搖一次，收下一份祝福。'} returnFocusRef={rulesButtonRef}>
         <div className="gacha-rules">
           <section><span className="gacha-tag">每日免費</span><h3>今天先收一份祝福</h3><p>不必登入，每天可以免費搖一次。結果包含一份祝福、生活例子、小行動，以及 5–200 本機遊戲積分。</p><p>例如抽到「留一點空白」，可以試著在行程裡留十五分鐘散步。當天再按一次會重看同一份結果，不會再抽或加分。</p><p>每日次數與積分保留在這個瀏覽器；清除紀錄或換裝置後，無法從其他裝置找回。</p></section>
-          <section><span className="gacha-tag">每次 30P</span><h3>還想玩，再開轉盤</h3><p>先查看獎品與機率，按下「轉一次」才會使用 30 本機遊戲積分。積分不足時，可以先玩每日免費搖珠；抽到免費機會，下一次便不扣積分。</p><p>券與印章目前為預覽，尚不能折抵、兌換或完成會員集章。</p></section>
+          {WHEEL_OPEN && <section><span className="gacha-tag">每次 30P</span><h3>還想玩，再開轉盤</h3><p>先查看獎品與機率，按下「轉一次」才會使用 30 本機遊戲積分。積分不足時，可以先玩每日免費搖珠；抽到免費機會，下一次便不扣積分。</p><p>券與印章目前為預覽，尚不能折抵、兌換或完成會員集章。</p></section>}
           <details className="gacha-daily-prizes"><summary>查看每日搖珠的機率 <span>6 種小球</span></summary><div className="gacha-prize-list">{POINT_PRIZES.map((prize) => <div key={prize.id}><span>{prize.label}<small>+{prize.points} P</small></span><strong>{prize.weight}%</strong></div>)}</div></details>
-          <aside className="gacha-small-action"><Coins size={18} aria-hidden="true" /><div><strong>兩種積分，各自累計</strong><p>這裡顯示的是本機遊戲積分，存在這個瀏覽器；清除瀏覽器資料或換裝置後就找不回來（月島會留一份異動紀錄，但不能用來找回餘額）。按「查看護照紀錄」時，每日搖珠的積分會帶到會員護照（單次最多 400、24 小時內最多 600，超過的部分會作廢），幸運轉盤的積分不會。實體兌換尚未開放，不能將本機餘額當成到店兌換憑證。</p></div></aside>
+          <aside className="gacha-small-action"><Coins size={18} aria-hidden="true" /><div><strong>兩種積分，各自累計</strong><p>這裡顯示的是本機遊戲積分，存在這個瀏覽器；清除瀏覽器資料或換裝置後就找不回來（月島會留一份異動紀錄，但不能用來找回餘額）。按「查看護照紀錄」時，每日搖珠的積分會帶到會員護照（單次最多 400、24 小時內最多 600，超過的部分會作廢），幸運轉盤的積分不會{WHEEL_OPEN ? '' : '（轉盤目前休息中）'}。實體兌換尚未開放，不能將本機餘額當成到店兌換憑證。</p></div></aside>
           <button type="button" className="gacha-button gacha-button-outline" onClick={handleGoToStoreFromBar}>查看護照紀錄 <ArrowUpRight size={18} aria-hidden="true" /></button>
           <button type="button" className="gacha-button gacha-button-green" onClick={() => setShowRules(false)}>我知道了，回到遊戲</button>
         </div>
       </GreenDialog>
       {showEventModal && resultPrize && resultFortune && <EventModal prize={resultPrize} fortune={resultFortune} totalPoints={totalPoints} onClose={() => setShowEventModal(false)} onGoToStore={handleGoToStore} onShareResult={showTransientToast} returnFocusRef={dailyButtonRef} />}
-      {showWheelModal && <LuckyWheel onClose={() => setShowWheelModal(false)} onPointsChange={setTotalPoints} onToast={showTransientToast} returnFocusRef={wheelButtonRef} dailyButtonRef={dailyButtonRef} onGoToDaily={() => { setShowWheelModal(false); dailyButtonRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); }} />}
+      {WHEEL_OPEN && showWheelModal && <LuckyWheel onClose={() => setShowWheelModal(false)} onPointsChange={setTotalPoints} onToast={showTransientToast} returnFocusRef={wheelButtonRef} dailyButtonRef={dailyButtonRef} onGoToDaily={() => { setShowWheelModal(false); dailyButtonRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' }); }} />}
       <KiwimuToaster />
     </div>
   );

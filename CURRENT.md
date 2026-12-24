@@ -1,5 +1,12 @@
 # Gacha Current
 
+## 2026-12-24｜幸運轉盤先收起來
+
+- Penso 決定：轉一次花 30 本機積分、平均拿回約 15，券與印章也還不能用，先收起來，等會員點數開放兌換（規劃 2027 年 3 月）再回來。
+- 開關是 `App.tsx` 的 `WHEEL_OPEN`（目前 `false`）；`LuckyWheel.tsx`、`wheelService.ts` 都保留沒改。首頁入口、遊戲說明的轉盤段落由開關控制。
+- 重新開放時：`WHEEL_OPEN` 改 `true`，並補回 `index.html`、`public/llms.txt`、`metadata.json`、`vite.config.ts`（安裝檔說明）的轉盤介紹。
+- 每日搖珠、本機積分、來店扭蛋活動頁（`store.html`、`src/store`）沒有動。
+
 ## 2026-10-15｜五站風格升級 Phase B｜安裝共用森林導覽核心、統一 `universe_nav_click`
 
 - 分支 `claude/style-upgrade-20261014`。`src/components/KiwimuUniverseRail.tsx` 與 `src/styles/kiwimu-universe.css` 換成 rail kit（與 kit 的 sha256 相同，`verify-rail.mjs --scan` PASS）。遊戲、抽獎、積分、auth 邏輯未動。
