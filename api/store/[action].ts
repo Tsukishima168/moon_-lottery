@@ -32,7 +32,7 @@ interface Context { req: Req; res: ServerResponse; body: Json; config: StoreConf
 
 const EVENT_SLUG = process.env.STORE_EVENT_SLUG || 'tsuki-daily-2027'
 /** 告知事項改版時要換，資料庫會記錄每位客人同意的是哪一版。 */
-const CONSENT_VERSION = '2026-12-15-v2'
+const CONSENT_VERSION = '2026-12-24-v3'
 const CODE_ATTEMPTS = 20
 const LOGIN_ATTEMPTS = 10
 /** 活動結束後仍可兌換的天數（30 天＋店休順延的餘裕）。 */

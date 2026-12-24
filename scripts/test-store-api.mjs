@@ -91,7 +91,7 @@ try {
   const id = randomUUID()
   const a = await draw('+886 912-000-001', { request_id: id, line_bonus: true })
   check('抽中二獎，LINE@ 加送 1 張', a.ok && a.prize_id === 'tiramisu' && a.raffle_tickets === 1, a)
-  check('國際格式存成 09 開頭，並記錄同意版本', (await store.sql('SELECT phone||name||consent_version FROM public.store_members')) === '0912000001王小明2026-12-15-v2')
+  check('國際格式存成 09 開頭，並記錄同意版本', (await store.sql('SELECT phone||name||consent_version FROM public.store_members')) === '0912000001王小明2026-12-24-v3')
   check('斷線重送同一結果', (await draw('０９１２０００００１', { request_id: id })).play_id === a.play_id)
   check('今天第二次被擋且沒有多餘資訊', JSON.stringify(Object.keys(await draw('0912000001')).sort()) === '["error","headers","ok","status"]')
   for (const bad of ['0812345678', '091234567', '09123456789', '', null, { a: 1 }, "0912'; DROP TABLE"]) check('手機格式錯', (await draw(bad)).error === 'bad_phone')
