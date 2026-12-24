@@ -302,7 +302,7 @@ describe('第一步檢查手機格式', () => {
 })
 
 describe('店員頁過夜', () => {
-  const server = { day: '2026-12-25', mode: 'ok' as 'ok' | 'offline' | 'expired', calls: 0 }
+  const server = { day: '2026-12-25', mode: 'ok' as 'ok' | 'offline' | 'expired', calls: 0, plays: 3 }
   async function openStaff() {
     Object.assign(server, { day: '2026-12-25', mode: 'ok', calls: 0 })
     vi.stubGlobal('fetch', async (url: string) => {
@@ -310,7 +310,7 @@ describe('店員頁過夜', () => {
       server.calls++
       if (server.mode === 'offline') throw new TypeError('Load failed')
       if (server.mode === 'expired') return json({ ok: false, error: 'staff_required' }, 401)
-      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '111111' : '222222', phase: 'open', plays: 3, remaining: { basque: 1, tiramisu: 2 }, drawn: {}, redeemed: {} })
+      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '111111' : '222222', phase: 'open', plays: server.plays, remaining: { basque: 1, tiramisu: 2 }, drawn: {}, redeemed: {} })
     })
     document.body.innerHTML = '<main></main>'
     const { Staff } = await import('./Staff')
@@ -326,6 +326,17 @@ describe('店員頁過夜', () => {
     await vi.advanceTimersByTimeAsync(0)
   })
   const nextDay = () => { server.day = '2026-12-26'; vi.setSystemTime(new Date('2026-12-26T12:50:00+08:00')) }
+
+  it('一天抽滿 40 次才提醒核對', async () => {
+    server.plays = 39
+    await openStaff()
+    expect(page()).not.toContain('抽獎次數偏多')
+    await act(async () => root!.unmount())
+    server.plays = 40
+    await openStaff()
+    expect(page()).toContain('抽獎次數偏多')
+    server.plays = 3
+  })
 
   it('回到前景就換成今天的碼，只抓一次，填到一半的表單還在', async () => {
     await openStaff()

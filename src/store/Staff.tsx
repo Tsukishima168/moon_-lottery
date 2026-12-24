@@ -20,6 +20,8 @@ const names: Record<string, string> = {
   blessing: '祝福',
   birthday_pudding: '生日禮',
 }
+/** 一天抽到這個次數就提醒店員核對。只提醒，不擋客人。 */
+const MANY_PLAYS = 40
 const closedText: Record<string, { title: string; text: string }> = {
   event_closed: {
     title: '活動還沒開放',
@@ -321,6 +323,11 @@ export function Staff() {
               <div className="row">
                 抽獎次數<b>{current.plays} 次</b>
               </div>
+              {current.plays >= MANY_PLAYS && (
+                <p role="alert">
+                  今天的抽獎次數偏多。請對一下來客數；差很多時，可能是驗證碼外流，先通知店主。
+                </p>
+              )}
               <div className="row">
                 巴斯克，本週還剩<b>{current.remaining.basque} 個</b>
               </div>
