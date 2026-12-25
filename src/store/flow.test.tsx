@@ -69,7 +69,7 @@ async function drawAs(phone: string, submit = '轉扭蛋') {
   await press('我參加過')
   fill('phone', phone)
   await press('下一步')
-  fill('code', '123456')
+  fill('code', '5221')
   await press(submit)
 }
 
@@ -145,7 +145,7 @@ describe('抽成但回應遺失', () => {
   })
   const tomorrow = () => vi.setSystemTime(new Date('2026-12-26T14:00:00+08:00'))
   const enter = async (phone: string) => { await press('我參加過'); fill('phone', phone); await press('下一步') }
-  const turn = async () => { fill('code', '123456'); await press('轉扭蛋') }
+  const turn = async () => { fill('code', '5221'); await press('轉扭蛋') }
 
   it('隔天先看昨天抽中的，看完再抽今天的，各一次', async () => {
     const server = drawServer()
@@ -310,14 +310,14 @@ describe('店員頁過夜', () => {
       server.calls++
       if (server.mode === 'offline') throw new TypeError('Load failed')
       if (server.mode === 'expired') return json({ ok: false, error: 'staff_required' }, 401)
-      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '111111' : '222222', phase: 'open', plays: server.plays, remaining: { basque: 1, tiramisu: 2 }, drawn: {}, redeemed: {} })
+      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '5221' : '6221', phase: 'open', plays: server.plays, remaining: { basque: 1, tiramisu: 2 }, drawn: {}, redeemed: {} })
     })
     document.body.innerHTML = '<main></main>'
     const { Staff } = await import('./Staff')
     root = createRoot(document.querySelector('main')!)
     await act(async () => root!.render(<Staff />))
     await wait()
-    expect(page()).toContain('111111')
+    expect(page()).toContain('5221')
   }
   const front = () => act(async () => {
     document.dispatchEvent(new Event('visibilitychange'))
@@ -344,8 +344,8 @@ describe('店員頁過夜', () => {
     fill('phone', '0912345678')
     nextDay()
     await front()
-    expect(page()).toContain('222222')
-    expect(page()).not.toContain('111111')
+    expect(page()).toContain('6221')
+    expect(page()).not.toContain('5221')
     expect(server.calls).toBe(2)
     expect((document.querySelector('[name="phone"]') as HTMLInputElement).value).toBe('0912345678')
   })
@@ -354,7 +354,7 @@ describe('店員頁過夜', () => {
     vi.setSystemTime(new Date('2026-12-25T23:59:50+08:00'))
     server.day = '2026-12-26'
     await wait(30_000)
-    expect(page()).toContain('222222')
+    expect(page()).toContain('6221')
     await wait(300_000)
     expect(server.calls).toBe(2)
   })
@@ -365,11 +365,11 @@ describe('店員頁過夜', () => {
     nextDay()
     server.mode = 'offline'
     await front()
-    expect(page()).not.toContain('111111')
+    expect(page()).not.toContain('5221')
     expect(page()).toContain('還沒拿到今天的驗證碼')
     server.mode = 'ok'
     await press('再試一次')
-    expect(page()).toContain('222222')
+    expect(page()).toContain('6221')
     expect((document.querySelector('[name="phone"]') as HTMLInputElement).value).toBe('0912345678')
   })
   it('登入過期時回到登入畫面並說明', async () => {
@@ -377,7 +377,7 @@ describe('店員頁過夜', () => {
     nextDay()
     server.mode = 'expired'
     await front()
-    expect(page()).not.toContain('111111')
+    expect(page()).not.toContain('5221')
     expect(page()).toContain('登入已過期')
   })
 })

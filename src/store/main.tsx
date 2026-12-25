@@ -433,12 +433,12 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
             <input
               type="text"
               inputMode="numeric"
-              pattern="[0-9]{6}"
-              placeholder="6 位數字"
+              pattern="[0-9]{4}"
+              placeholder="4 位數字"
               autoComplete="off"
               name="code"
               required
-              maxLength={6}
+              maxLength={4}
             />
           </label>
         </>

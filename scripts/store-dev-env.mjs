@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { createServer as createVite } from 'vite'
 
+import { dailyCode } from '../api/_lib/store-daily-code.ts'
+
 const here = dirname(fileURLToPath(import.meta.url))
 const run = promisify(execFile)
 export const DEV_PASSWORD = 'local-dev-only'
@@ -107,7 +109,10 @@ export async function startStore({ port = 0 } = {}) {
       if (req.method === 'GET') query = `SELECT ${columns} FROM ${table} ${filter} ${order} ${limit}`
       else if (req.method === 'POST') {
         const keys = Object.keys(body)
-        query = `INSERT INTO ${table} (${keys.map(ident)}) VALUES (${keys.map((k) => lit(body[k]))}) ${prefer.includes('ignore-duplicates') ? `ON CONFLICT (${url.searchParams.get('on_conflict').split(',').map(ident)}) DO NOTHING` : ''} RETURNING ${columns}`
+        const target = () => `ON CONFLICT (${url.searchParams.get('on_conflict').split(',').map(ident)})`
+        const conflict = prefer.includes('ignore-duplicates') ? `${target()} DO NOTHING`
+          : prefer.includes('merge-duplicates') ? `${target()} DO UPDATE SET ${keys.map((k) => `${ident(k)} = EXCLUDED.${ident(k)}`)}` : ''
+        query = `INSERT INTO ${table} (${keys.map(ident)}) VALUES (${keys.map((k) => lit(body[k]))}) ${conflict} RETURNING ${columns}`
       } else if (req.method === 'PATCH') query = `UPDATE ${table} SET ${Object.entries(body).map(([k, v]) => `${ident(k)} = ${lit(v)}`)} ${filter} RETURNING ${columns}`
       else throw new Error(`本機相容層不支援 ${req.method}`)
       const rows = JSON.parse(await asRole(`WITH r AS (${query}) SELECT coalesce(json_agg(r), '[]') FROM r`))
@@ -159,7 +164,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const store = await startStore({ port: Number(process.env.PORT) || 3000 })
   await store.sql(`INSERT INTO public.store_events(slug,name,starts_on,ends_on,is_active,prizes,caps)
     VALUES ('local','月島每日一抽（本機）',public.store_gacha_today(),public.store_gacha_today()+41,true,${lit(PRIZES)},${lit(CAPS)})`)
-  const { code } = JSON.parse(await store.sql("SELECT public.store_gacha_staff_today('local')"))
+  const code = dailyCode(await store.sql('SELECT public.store_gacha_today()'))
   console.log(`本機扭蛋環境：${store.url}\n今天認證碼 ${code}｜店員密碼 ${DEV_PASSWORD}｜店主密碼 ${DEV_MANAGER_PASSWORD}（只在本機有效）\nCtrl+C 結束並清除資料`)
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0))
 }
