@@ -7,23 +7,36 @@
  * 抽獎、上限、期限都在資料庫函式裡決定（shop repo migration 20261215070512_store_gacha_draw.sql），這裡只做檢查與轉送。
  * 業務結果一律回 200 ＋ { ok, error }；4xx／5xx 只代表請求或系統有問題。
  */
-import { randomInt } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   ConfigError, clearStaffCookie, clientKey, createAdminClient, isAllowedOrigin, isStaff, readConfig,
   reserveAttempt, safeEqual, staffCookie, type AdminClient, type StoreConfig,
 } from '../_lib/store-security.js'
 
+import { dailyCode } from '../_lib/store-daily-code.js'
 import { storeHours } from '../_lib/store-hours.js'
 import { normalizePhone } from '../_lib/store-phone.js'
+
+/** 是不是營業日。特別開店日（例如 2/8）算營業日。 */
+async function isOpenDay(db: AdminClient, day: string) {
+  const { data, error } = await db.rpc('store_gacha_next_open_day', { p_day: day })
+  if (error) throw error
+  return data === day
+}
 
 async function acceptingVisitors(db: AdminClient) {
   const { day, open } = storeHours(new Date())
   const local = !process.env.VERCEL && process.env.STORE_LOCAL_TEST === '1'
-  if (!local && !open) return false
-  const { data, error } = await db.rpc('store_gacha_next_open_day', { p_day: day })
+  return (local || open) && isOpenDay(db, day)
+}
+
+/** 把當天的驗證碼寫進資料庫，抽獎函式會比對這一列。資料庫自己產生的亂數碼會被蓋掉。 */
+async function saveDailyCode(db: AdminClient, eventId: string, day: string) {
+  const code = dailyCode(day)
+  const { error } = await db.from('store_daily_codes')
+    .upsert({ event_id: eventId, valid_on: day, code }, { onConflict: 'event_id,valid_on' })
   if (error) throw error
-  return data === day
+  return code
 }
 
 type Req = IncomingMessage & { query: Record<string, string | string[] | undefined>; body: unknown }
@@ -120,8 +133,15 @@ async function draw({ req, body, config, db }: Context): Promise<Json> {
     }
   }
   if (!await acceptingVisitors(db)) return fail('store_closed')
+  const today = taipeiToday()
+  const code = text(body.code, 12)
+  // 店員沒開店員頁也能抽：碼對了就先寫好當天那一列。碼不對的直接交給資料庫計次
+  if (code === dailyCode(today)) {
+    const row = await findEvent(db)
+    if (row?.is_active && today >= row.starts_on && today <= row.ends_on) await saveDailyCode(db, row.id, today)
+  }
   return rpc(db, 'store_gacha_draw', {
-    p_slug: EVENT_SLUG, p_phone: phone, p_code: text(body.code, 12), p_request_id: body.request_id,
+    p_slug: EVENT_SLUG, p_phone: phone, p_code: code, p_request_id: body.request_id,
     p_client_key: clientKey(req, config.secret), p_profile: profile, p_line_bonus: body.line_bonus === true,
   })
 }
@@ -139,10 +159,10 @@ async function redeem({ req, body, config, db }: Context): Promise<Json> {
     const done = await reserveAttempt(db, `store_code:${clientKey(req, config.secret)}`, CODE_ATTEMPTS)
     if (!done) return fail('too_many_attempts')
     if (!row) return fail('not_found')
-    const { data, error } = await db.from('store_daily_codes').select('code')
-      .eq('event_id', row.event_id).eq('valid_on', taipeiToday()).maybeSingle()
-    if (error) throw error
-    if (!data || !safeEqual(data.code, text(body.code, 12))) return fail('bad_code')
+    const today = taipeiToday()
+    if (!safeEqual(dailyCode(today), text(body.code, 12))) return fail('bad_code')
+    // 店休日不能用驗證碼核銷，避免客人在家誤按把券用掉
+    if (!await isOpenDay(db, today)) return fail('store_closed')
     await done()
   }
   if (!row) return fail('not_found')
@@ -182,22 +202,15 @@ async function staffToday({ db }: Context): Promise<Json> {
   const row = await findEvent(db)
   const today = taipeiToday()
   if (!row) return fail('event_closed')
-  // 店休日不產生認證碼，也就不能抽獎；特別開店日（例如 2/8）算營業日
-  const { data: openDay, error: openError } = await db.rpc('store_gacha_next_open_day', { p_day: today })
-  if (openError) throw openError
-  if (openDay !== today) return fail('store_closed')
+  // 店休日不給驗證碼，也不能抽獎
+  if (!await isOpenDay(db, today)) return fail('store_closed')
   const result = await rpc(db, 'store_gacha_staff_today', { p_slug: EVENT_SLUG })
-  if (result.ok) return { ...result, phase: 'open', ...(await dailyCounts(db, row.id, today)) }
+  if (result.ok) {
+    return { ...result, code: await saveDailyCode(db, row.id, String(result.date)), phase: 'open', ...(await dailyCounts(db, row.id, today)) }
+  }
   // 活動結束後還有獎要兌換，仍需要當天認證碼；這組碼不能抽獎，因為抽獎會另外檢查活動日期
   if (today <= row.ends_on || today > addDays(row.ends_on, REDEEM_GRACE_DAYS)) return result
-  const { error } = await db.from('store_daily_codes').upsert(
-    { event_id: row.id, valid_on: today, code: String(randomInt(1_000_000)).padStart(6, '0') },
-    { onConflict: 'event_id,valid_on', ignoreDuplicates: true })
-  if (error) throw error
-  const { data, error: readError } = await db.from('store_daily_codes').select('code')
-    .eq('event_id', row.id).eq('valid_on', today).single()
-  if (readError) throw readError
-  return { ok: true, phase: 'redeem_only', date: today, code: data.code, plays: 0, remaining: {}, ...(await dailyCounts(db, row.id, today)) }
+  return { ok: true, phase: 'redeem_only', date: today, code: dailyCode(today), plays: 0, remaining: {}, ...(await dailyCounts(db, row.id, today)) }
 }
 
 async function staffBirthday({ body, db }: Context): Promise<Json> {

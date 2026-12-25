@@ -25,7 +25,7 @@ const MANY_PLAYS = 40
 const closedText: Record<string, { title: string; text: string }> = {
   event_closed: {
     title: '活動還沒開放',
-    text: '現在不能抽獎，所以沒有驗證碼。活動開放後，這裡會出現當天的 6 位數字。',
+    text: '現在不能抽獎，所以沒有驗證碼。活動開放後，這裡會出現當天的 4 位數字。',
   },
   store_closed: {
     title: '今天店休',
@@ -266,7 +266,7 @@ export function Staff() {
           <strong>{current.code}</strong>
           <span>
             {open
-              ? '客人消費或取貨後，把這 6 碼告訴他，他就能抽獎。'
+              ? '客人消費或取貨後，把這 4 碼告訴他，他就能抽獎。'
               : '抽獎已結束，這組碼只能用來領獎。'}
           </span>
         </article>

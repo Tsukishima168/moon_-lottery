@@ -4,6 +4,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { inspect } from 'node:util'
 import { CAPS, DEV_MANAGER_PASSWORD, DEV_PASSWORD, PRIZES, lit, startStore } from './store-dev-env.mjs'
 
+import { dailyCode } from '../api/_lib/store-daily-code.ts'
 import { storeHours } from '../api/_lib/store-hours.ts'
 
 const store = await startStore()
@@ -32,6 +33,9 @@ try {
     ['2027-02-07T18:00:00+08:00', false],
   ]) check('台灣營業時間 ' + instant, storeHours(new Date(instant)).open === expected)
   check('台灣午夜換日', storeHours(new Date('2027-02-07T16:00:00Z')).day === '2027-02-08')
+  for (const [day, expected] of [['2026-12-25', '5221'], ['2026-12-30', '0321'], ['2027-01-01', '1010'], ['2027-01-05', '5010'], ['2027-02-16', '6120']]) {
+    check(`${day} 的驗證碼是 ${expected}`, dailyCode(day) === expected, dailyCode(day))
+  }
   // 活動尚未建立
   const none = await (await fetch(`${store.url}/api/store/event`)).json()
   check('沒有活動回 unavailable', none.status === 'unavailable', none)
@@ -66,8 +70,18 @@ try {
   const past = String(Date.now() - 1000)
   const pastSig = createHmac('sha256', process.env.STORE_SESSION_SECRET).update(`staff:${past}:${DEV_PASSWORD}`).digest('base64url')
   check('簽章正確但已過期的登入', (await call('staff-today', {}, { headers: { cookie: `__Host-store_staff=${past}.${pastSig}` } })).status === 401)
+  // 店員還沒開過店員頁：碼對就能抽，碼錯不會先寫入。抽完清掉，後面從頭開始
+  const todayCode = dailyCode(await store.sql(`SELECT ${T}`))
+  const wrongCode = todayCode === '9999' ? '8888' : '9999'
+  check('沒開店員頁，碼錯不能抽', (await draw('0912000090', { code: wrongCode })).error === 'bad_code' && (await store.sql('SELECT count(*) FROM public.store_daily_codes')) === '0')
+  const early = await draw('0912000090', { code: todayCode })
+  check('沒開店員頁，碼對就能抽', early.ok === true, early)
+  await store.sql('DELETE FROM public.store_plays; DELETE FROM public.store_members')
+  // 舊的 6 位亂數碼還留著時，打開店員頁會換成新的
+  await store.sql("UPDATE public.store_daily_codes SET code='123456'")
   const today = await call('staff-today', {}, staff); code = today.code
-  check('店員今日資訊', /^\d{6}$/.test(code) && today.phase === 'open' && today.remaining.basque === 1 && today.remaining.tiramisu === 2, today)
+  check('舊的 6 碼會換掉，也不能再用', (await store.sql('SELECT code FROM public.store_daily_codes')) === todayCode && (await draw('0912000090', { code: '123456' })).error === 'bad_code')
+  check('店員今日資訊', code === todayCode && today.phase === 'open' && today.remaining.basque === 1 && today.remaining.tiramisu === 2, today)
   check('回應不可快取', today.headers.get('cache-control') === 'no-store')
   ip = '10.0.0.2'
   for (let i = 0; i < 10; i++) await call('staff-login', { password: 'wrong-password' })
@@ -117,6 +131,7 @@ try {
   await hours({ closed_days: [dow] }); check('每週公休日不給認證碼', (await call('staff-today', {}, staff)).error === 'store_closed')
   await hours({ closed_days: [dow], special_openings: [day] }); check('特別開店日照常', (await call('staff-today', {}, staff)).ok)
   await hours({ closed_days: [], special_closures: [day] }); check('臨時店休不給認證碼', (await call('staff-today', {}, staff)).error === 'store_closed')
+  check('店休日不能用驗證碼核銷', (await call('redeem', { play_id: c.play_id, code })).error === 'store_closed')
   check('臨時店休同步關閉活動頁', (await event()).status === 'closed')
   check('已發的認證碼不能在臨時店休抽獎', (await draw('0912000088')).error === 'store_closed')
   const late = await draw('0912-000-001', { request_id: id, code: '', profile: undefined })
@@ -165,7 +180,7 @@ try {
   await store.sql(`DELETE FROM public.store_daily_codes; UPDATE public.store_plays SET redeem_from=${T} WHERE id='${c.play_id}'`)
   await setEvent(`starts_on=${T}-40, ends_on=${T}-1`)
   const after = await call('staff-today', {}, staff); code = after.code
-  check('結束後仍有核銷用認證碼，重看不變', after.phase === 'redeem_only' && /^\d{6}$/.test(code) && (await call('staff-today', {}, staff)).code === code, after)
+  check('結束後仍有核銷用認證碼，重看不變', after.phase === 'redeem_only' && code === todayCode && (await call('staff-today', {}, staff)).code === code, after)
   check('結束後的碼不能抽獎', (await draw('0912000009')).error === 'event_closed')
   check('結束後可以核銷', (await call('redeem', { play_id: c.play_id, code })).ok)
   check('活動狀態 ended', (await event()).status === 'ended')

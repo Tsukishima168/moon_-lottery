@@ -188,7 +188,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
                     name="code"
                     inputMode="numeric"
                     autoComplete="off"
-                    maxLength={6}
+                    maxLength={4}
                   />
                 </label>
                 <button className="primary" disabled={busy}>
