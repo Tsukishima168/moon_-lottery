@@ -674,12 +674,12 @@ function Preview({ prizes }: { prizes: Campaign['prizes'] }) {
     </>
   )
 }
-// 其他站的入口。不放在店員頁；from= 讓各站知道客人是從扭蛋活動頁過去的。
+// 其他站的入口。不放在店員頁；from= 讓各站知道客人是從扭蛋活動頁過去的。順序與名稱對齊五站共用導覽。
 const siteLinks = [
-  ['map', '甜點菜單', 'https://map.kiwimu.com/menu'],
+  ['kiwimu', '人格測驗', 'https://kiwimu.com/'],
+  ['map', '逛月島', 'https://map.kiwimu.com/'],
+  ['shop', '直接購買', 'https://shop.kiwimu.com/'],
   ['passport', '我的護照', 'https://passport.kiwimu.com/'],
-  ['kiwimu', '甜點人格測驗', 'https://kiwimu.com/'],
-  ['shop', '線上購買', 'https://shop.kiwimu.com/'],
   ['canopy', '森林展覽', 'https://canopy.kiwimu.com/'],
 ] as const
 function SiteLinks() {
@@ -690,9 +690,11 @@ function SiteLinks() {
           <a
             key={site}
             href={`${url}?from=gacha_store`}
+            target={site === 'canopy' ? '_blank' : undefined}
+            rel={site === 'canopy' ? 'noopener noreferrer' : undefined}
             onClick={() => trackStore('universe_nav_click', { source_site: 'gacha', target_site: site, surface: 'store_footer' })}
           >
-            {label}
+            {label} ↗
           </a>
         ))}
       </nav>
