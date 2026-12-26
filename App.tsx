@@ -71,8 +71,8 @@ const POINT_PRIZES = [
   { id: 'silver', label: '銀球', points: 10, weight: 30, color: 'bg-[#E5E5E5]', border: 'border-[#111111]', glow: 'shadow-stone-300' },
   { id: 'gold', label: '金球', points: 25, weight: 15, color: 'bg-[#D4AF37]', border: 'border-[#111111]', glow: 'shadow-stone-300' },
   { id: 'rainbow', label: '青球', points: 50, weight: 5, color: 'bg-[#2A9D8F]', border: 'border-[#111111]', glow: 'shadow-stone-300' },
-  { id: 'lucky', label: '黑球', points: 100, weight: 3, color: 'bg-[#111111]', border: 'border-[#D4FF00]', glow: 'shadow-lime-200' },
-  { id: 'jackpot', label: '月光球', points: 200, weight: 2, color: 'bg-[#D4FF00]', border: 'border-[#111111]', glow: 'shadow-lime-200' },
+  { id: 'lucky', label: '黑球', points: 100, weight: 3, color: 'bg-[#111111]', border: 'border-[#D7C678]', glow: 'shadow-amber-200/40' },
+  { id: 'jackpot', label: '月光球', points: 200, weight: 2, color: 'bg-[#D7C678]', border: 'border-[#111111]', glow: 'shadow-amber-200/40' },
 ];
 
 
