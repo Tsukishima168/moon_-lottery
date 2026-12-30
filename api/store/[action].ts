@@ -140,9 +140,11 @@ async function draw({ req, body, config, db }: Context): Promise<Json> {
     const row = await findEvent(db)
     if (row?.is_active && today >= row.starts_on && today <= row.ends_on) await saveDailyCode(db, row.id, today)
   }
-  return rpc(db, 'store_gacha_draw', {
+  const bonus = body.bonus_code == null || body.bonus_code === '' ? null : text(body.bonus_code, 9).toUpperCase()
+  if (bonus !== null && !/^[0-9A-F]{8}$/.test(bonus)) return fail('line_bonus_required')
+  return rpc(db, 'store_gacha_draw_with_line', {
     p_slug: EVENT_SLUG, p_phone: phone, p_code: code, p_request_id: body.request_id,
-    p_client_key: clientKey(req, config.secret), p_profile: profile, p_line_bonus: body.line_bonus === true,
+    p_client_key: clientKey(req, config.secret), p_profile: profile, p_bonus_code: bonus,
   })
 }
 
@@ -211,6 +213,14 @@ async function staffToday({ db }: Context): Promise<Json> {
   // 活動結束後還有獎要兌換，仍需要當天認證碼；這組碼不能抽獎，因為抽獎會另外檢查活動日期
   if (today <= row.ends_on || today > addDays(row.ends_on, REDEEM_GRACE_DAYS)) return result
   return { ok: true, phase: 'redeem_only', date: today, code: dailyCode(today), plays: 0, remaining: {}, ...(await dailyCounts(db, row.id, today)) }
+}
+
+async function staffLineBonus({ body, db }: Context): Promise<Json> {
+  const phone = normalizePhone(body.phone)
+  if (!phone) return fail('bad_phone')
+  if (body.checked !== true) return fail('confirm_required')
+  if (!await acceptingVisitors(db)) return fail('store_closed')
+  return rpc(db, 'store_gacha_approve_line', { p_slug: EVENT_SLUG, p_phone: phone })
 }
 
 async function staffBirthday({ body, db }: Context): Promise<Json> {
@@ -289,6 +299,7 @@ const ROUTES: Record<string, { method: 'GET' | 'POST'; staff?: boolean; run: (ct
   'staff-login': { method: 'POST', run: staffLogin },
   'staff-logout': { method: 'POST', run: staffLogout },
   'staff-today': { method: 'POST', staff: true, run: staffToday },
+  'staff-line-bonus': { method: 'POST', staff: true, run: staffLineBonus },
   'staff-birthday': { method: 'POST', staff: true, run: staffBirthday },
   'staff-recover': { method: 'POST', staff: true, run: staffRecover },
 }
@@ -302,6 +313,7 @@ async function auditOperation(ctx: Context, action: string, result: Json) {
     : action === 'staff-logout' && signedIn ? 'store_staff_logout'
     : action === 'staff-pair' ? 'store_staff_pair'
     : action === 'staff-manager' ? 'store_manager_' + text(ctx.body.operation)
+    : action === 'staff-line-bonus' ? 'store_staff_line_bonus'
     : action === 'staff-birthday' ? 'store_staff_birthday'
     : action === 'staff-recover' ? 'store_staff_lookup'
     : action === 'redeem' ? 'store_redeemed' : null

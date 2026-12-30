@@ -101,7 +101,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
   return (
     <div className="rules">
       <h1>活動玩法</h1>
-      <p className="lead">當天有消費或取貨，就能抽一次。不限金額，每人每天一次。</p>
+      <p className="lead">當天有消費或取貨，就能抽一次。不限金額，每人每天基本一抽。LINE@ 好友經店員審核可再抽一次。</p>
       <Facts
         items={[
           ['活動期間', `${longDate(campaign.starts_on)}至 ${longDate(campaign.ends_on)}`],
@@ -293,7 +293,7 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
         request_id: request.id,
         phone: fields.get('phone'),
         code: fields.get('code'),
-        line_bonus: fields.has('bonus'),
+        bonus_code: fields.get('bonus_code') || undefined,
         profile: first
           ? {
               name: fields.get('name'),
@@ -331,6 +331,7 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
       <>
         <DrawProgress step={2} />
         <Voucher id={won.play_id} initial={won} />
+        <a href="/store">回活動頁，申請 LINE@ 好友加碼</a>
       </>
     )
   if (won)
@@ -409,9 +410,9 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
               target="_blank"
               rel="noreferrer"
             >
-              加入月島 LINE@（選填，首抽多送 1 張摸彩券）
+              加入月島 LINE@（選填，可向店員申請每日加碼一抽）
             </a>
-            <p>加入後給店員看一下，下一步記得勾選加送。</p>
+            <p>先完成基本抽獎，再向店員出示 LINE@ 好友畫面取得加碼碼。</p>
           </>
         )}
       </div>
@@ -422,10 +423,10 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
             onTurn={() => submitRef.current?.click()}
           />
           <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。</p>
-          {first && (
+          {!first && (
             <label>
-              <input type="checkbox" name="bonus" />
-              我已加入月島 LINE@，也給店員看過了，首抽加送一張摸彩券
+              LINE@ 加碼碼（僅限已完成今日基本抽獎）
+              <input name="bonus_code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8} pattern="[0-9A-Fa-f]{8}" placeholder="店員發放的 8 碼英數字" />
             </label>
           )}
           <label>
@@ -560,7 +561,7 @@ function Activity() {
           {campaign.status === 'open' ? (
             <>
               <p>
-                當天消費或取貨，不限金額，每人每天一次。
+                當天消費或取貨，不限金額，每人每天基本一抽。LINE@ 好友經店員審核可再抽一次。
                 <br />
                 抽甜點、飲品優惠，還有機會帶走千層蛋糕。
               </p>
