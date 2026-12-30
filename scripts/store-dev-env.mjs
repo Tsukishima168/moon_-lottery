@@ -69,6 +69,7 @@ export async function startStore({ port = 0 } = {}) {
     CREATE TABLE public.user_events(user_id uuid, site text,event_type text,created_at timestamptz default now(),metadata jsonb);
     GRANT USAGE ON SCHEMA auth TO authenticated;`)
   must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-operations.sql')])
+  must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-line-bonus.sql')])
   // Local recorder for the service-only events RPC. No customer fields.
   await sql(`CREATE TABLE local_audit(actor uuid, kind text, site text, meta jsonb);
     CREATE FUNCTION public.insert_user_event_for_user(p_user_id uuid,p_event_type text,p_site text,p_metadata jsonb)

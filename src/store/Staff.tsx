@@ -35,7 +35,7 @@ const closedText: Record<string, { title: string; text: string }> = {
 export function Staff() {
   const [logged, setLogged] = useState(false)
   const [daily, setDaily] = useState<Daily>()
-  const [mode, setMode] = useState<'birthday' | 'recover'>()
+  const [mode, setMode] = useState<'birthday' | 'recover' | 'line-bonus'>()
   const [plays, setPlays] = useState<Ticket[]>([])
   const [message, setMessage] = useState('')
   const [closed, setClosed] = useState({ code: '', day: '' })
@@ -77,6 +77,11 @@ export function Staff() {
         )
         setPlays(valid)
         if (!valid.length) setMessage('目前沒有可補發的獎品。')
+        return
+      }
+      if (action === 'line-bonus') {
+        const result = await api<{ code: string; date: string }>('staff-line-bonus', body)
+        setMessage('今日加碼碼：' + result.code + '（請交給客人，限本人今日使用）')
         return
       }
       if (action === 'birthday') {
@@ -169,7 +174,7 @@ export function Staff() {
     const data = Object.fromEntries(new FormData(form))
     // 只清密碼；補發、生日禮打錯一碼時，其他欄位要留著改（成功後表單會自己關掉或保留供核對）。
     if (!logged) form.reset()
-    void act(mode ?? 'login', data)
+    void act(mode ?? 'login', { ...data, checked: data.checked === 'on' })
   }
   if (!ready) return <p>正在確認登入狀態…</p>
   const form = (!logged || mode) && (
@@ -181,11 +186,11 @@ export function Staff() {
         </label>
       ) : (
         <>
-          <h3>{mode === 'recover' ? '找回客人的兌換頁' : '送生日布丁'}</h3>
+          <h3>{mode === 'recover' ? '找回客人的兌換頁' : mode === 'line-bonus' ? '審核 LINE@ 好友加碼' : '送生日布丁'}</h3>
           <p>
             {mode === 'recover'
               ? '請客人說出第一次參加時填的資料。三項都對，才會列出還沒領的獎品。'
-              : '客人要參加過扭蛋，今天有消費，而且這個月生日。活動期間每人送一次。'}
+              : mode === 'line-bonus' ? '請確認客人本人、今日已完成基本抽獎及 LINE@ 官方帳號好友畫面。發放的加碼碼限同一支手機今日使用。' : '客人要參加過扭蛋，今天有消費，而且這個月生日。活動期間每人送一次。'}
           </p>
           <label>
             手機號碼
@@ -204,8 +209,8 @@ export function Staff() {
             </>
           ) : (
             <label>
-              <input type="checkbox" required />
-              看過生日證件，今天也有消費
+              <input type="checkbox" name="checked" required />
+              {mode === 'line-bonus' ? '已當面確認本人、今日消費及 LINE@ 好友畫面' : '看過生日證件，今天也有消費'}
             </label>
           )}
         </>
@@ -215,7 +220,7 @@ export function Staff() {
           ? '登入'
           : mode === 'recover'
             ? '找獎品'
-            : '登記，送出布丁'}
+            : mode === 'line-bonus' ? '確認並發放加碼碼' : '登記，送出布丁'}
       </button>
       {logged && (
         <button type="button" disabled={busy} onClick={clear}>
@@ -377,6 +382,7 @@ export function Staff() {
           >
             客人的兌換頁不見了
           </button>
+          {open && <button className="primary" disabled={busy} onClick={() => { clear(); setMode('line-bonus') }}>LINE@ 好友加碼審核</button>}
           {open && (
             <button
               disabled={busy}
