@@ -70,6 +70,8 @@ export async function startStore({ port = 0 } = {}) {
     GRANT USAGE ON SCHEMA auth TO authenticated;`)
   must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-operations.sql')])
   must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-line-bonus.sql')])
+  await sql('CREATE TABLE public.profiles(id uuid PRIMARY KEY REFERENCES auth.users, line_user_id text UNIQUE); GRANT SELECT ON public.profiles TO service_role;')
+  must('psql', [...base, '-1', '-f', join(here, 'fixtures/store-return-prizes.sql')])
   // Local recorder for the service-only events RPC. No customer fields.
   await sql(`CREATE TABLE local_audit(actor uuid, kind text, site text, meta jsonb);
     CREATE FUNCTION public.insert_user_event_for_user(p_user_id uuid,p_event_type text,p_site text,p_metadata jsonb)
@@ -89,6 +91,11 @@ export async function startStore({ port = 0 } = {}) {
       const chunks = []; for await (const c of req) chunks.push(c)
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks)) : null
       const url = new URL(req.url, 'http://x'); const [, , , ...path] = url.pathname.split('/')
+      if (url.pathname === '/auth/v1/user') {
+        const match = /^Bearer fixture-account-([0-9a-f-]{36})$/.exec(String(req.headers.authorization || ''))
+        if (!match || await sql(`SELECT count(*) FROM auth.users WHERE id=${lit(match[1])}`) !== '1') return reply(401, '{"message":"invalid session"}')
+        return reply(200, JSON.stringify({ id: match[1], is_anonymous: false, aud: 'authenticated', role: 'authenticated' }))
+      }
       const asRole = (q) => sql(`SET ROLE service_role; ${q}`)
       if (path[0] === 'rpc') {
         const args = Object.entries(body).map(([k, v]) => `${ident(k)} => ${lit(v)}`).join(', ')

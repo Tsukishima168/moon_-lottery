@@ -16,6 +16,7 @@ import {
 import { dailyCode } from '../_lib/store-daily-code.js'
 import { storeHours } from '../_lib/store-hours.js'
 import { normalizePhone } from '../_lib/store-phone.js'
+import { verifyStoreLineFriend } from '../_lib/store-line-friend.js'
 
 /** 是不是營業日。特別開店日（例如 2/8）算營業日。 */
 async function isOpenDay(db: AdminClient, day: string) {
@@ -45,7 +46,7 @@ interface Context { req: Req; res: ServerResponse; body: Json; config: StoreConf
 
 const EVENT_SLUG = process.env.STORE_EVENT_SLUG || 'tsuki-daily-2027'
 /** 告知事項改版時要換，資料庫會記錄每位客人同意的是哪一版。 */
-const CONSENT_VERSION = '2026-12-24-v3'
+const CONSENT_VERSION = '2026-12-30-v4'
 const CODE_ATTEMPTS = 20
 const LOGIN_ATTEMPTS = 10
 /** 活動結束後仍可兌換的天數（30 天＋店休順延的餘裕）。 */
@@ -140,12 +141,31 @@ async function draw({ req, body, config, db }: Context): Promise<Json> {
     const row = await findEvent(db)
     if (row?.is_active && today >= row.starts_on && today <= row.ends_on) await saveDailyCode(db, row.id, today)
   }
+  if (body.auto_bonus === true) {
+    const account = await passportAccount(req, db)
+    if (!account) return fail('auth_required')
+    return rpc(db, 'store_auto_return_draw', {
+      p_account: account, p_slug: EVENT_SLUG, p_phone: phone, p_code: code,
+      p_request_id: body.request_id, p_client_key: clientKey(req, config.secret),
+    })
+  }
   const bonus = body.bonus_code == null || body.bonus_code === '' ? null : text(body.bonus_code, 9).toUpperCase()
   if (bonus !== null && !/^[0-9A-F]{8}$/.test(bonus)) return fail('line_bonus_required')
-  return rpc(db, 'store_gacha_draw_with_line', {
+  const result = await rpc(db, 'store_gacha_draw_with_line', {
     p_slug: EVENT_SLUG, p_phone: phone, p_code: code, p_request_id: body.request_id,
     p_client_key: clientKey(req, config.secret), p_profile: profile, p_bonus_code: bonus,
   })
+  if (result.ok && req.headers.authorization) {
+    // A committed draw is always returned; wallet sync can be retried with the original request ID.
+    try {
+      const account = await passportAccount(req, db)
+      if (account) {
+        const claim = await rpc(db, 'store_claim_prize', { p_account: account, p_request: body.request_id })
+        if (claim.ok && bonus === null) await rpc(db, 'store_schedule_verified_return', { p_account: account, p_slug: EVENT_SLUG })
+      }
+    } catch { console.warn('[store] prize wallet sync unavailable') }
+  }
+  return result
 }
 
 /** 兌換頁：只靠無法猜測的兌換編號，不能用手機查。 */
@@ -215,12 +235,40 @@ async function staffToday({ db }: Context): Promise<Json> {
   return { ok: true, phase: 'redeem_only', date: today, code: dailyCode(today), plays: 0, remaining: {}, ...(await dailyCounts(db, row.id, today)) }
 }
 
+async function passportAccount(req: Req, db: AdminClient): Promise<string | null> {
+  const auth = /^Bearer (\S+)$/i.exec(String(req.headers.authorization || ''))
+  if (!auth || auth[1].length > 4096) return null
+  const { data, error } = await db.auth.getUser(auth[1])
+  return !error && data.user && !data.user.is_anonymous ? data.user.id : null
+}
+
+async function passportPrizes({ req, body, db, config }: Context): Promise<Json> {
+  const account = await passportAccount(req, db)
+  if (!account) return fail('auth_required')
+  const done = await reserveAttempt(db, 'store_prizes:' + clientKey(req, config.secret), 20)
+  if (!done) return fail('too_many_attempts')
+  if (body.request_id != null) {
+    if (typeof body.request_id !== 'string' || !UUID.test(body.request_id)) return fail('bad_request')
+    const claim = await rpc(db, 'store_claim_prize', { p_account: account, p_request: body.request_id })
+    if (!claim.ok) return claim
+  }
+  if (body.line_access_token != null) {
+    const lineId = await verifyStoreLineFriend(body.line_access_token)
+    if (!lineId) return fail('line_friend_required')
+    const result = await rpc(db, 'store_schedule_return', { p_account: account, p_line_id: lineId, p_slug: EVENT_SLUG })
+    if (result.ok) await done()
+    return result
+  }
+  await done()
+  return { ok: true }
+}
+
 async function staffLineBonus({ body, db }: Context): Promise<Json> {
   const phone = normalizePhone(body.phone)
   if (!phone) return fail('bad_phone')
   if (body.checked !== true) return fail('confirm_required')
   if (!await acceptingVisitors(db)) return fail('store_closed')
-  return rpc(db, 'store_gacha_approve_line', { p_slug: EVENT_SLUG, p_phone: phone })
+  return fail('line_auto_only')
 }
 
 async function staffBirthday({ body, db }: Context): Promise<Json> {
@@ -291,6 +339,7 @@ async function manager({ body, config, req, db }: Context) {
 
 const ROUTES: Record<string, { method: 'GET' | 'POST'; staff?: boolean; run: (ctx: Context) => Promise<Json> }> = {
   event: { method: 'GET', run: event },
+  'passport-prizes': { method: 'POST', run: passportPrizes },
   draw: { method: 'POST', run: draw },
   play: { method: 'POST', run: play },
   redeem: { method: 'POST', run: redeem },
@@ -338,6 +387,14 @@ export default async function handler(req: Req, res: ServerResponse): Promise<vo
     res.end(JSON.stringify(body))
   }
   const action = typeof req.query.action === 'string' ? req.query.action : ''
+  const passportOrigin = action === 'passport-prizes' && req.headers.origin === 'https://passport.kiwimu.com'
+  if (passportOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', 'https://passport.kiwimu.com')
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+    res.setHeader('Vary', 'Origin')
+    if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return }
+  }
   const route = Object.hasOwn(ROUTES, action) ? ROUTES[action] : undefined
   if (!route) return send(404, fail('not_found'))
   if (req.method !== route.method) {
@@ -346,7 +403,7 @@ export default async function handler(req: Req, res: ServerResponse): Promise<vo
   }
   let body: Json = {}
   if (route.method === 'POST') {
-    if (!isAllowedOrigin(req)) return send(403, fail('forbidden'))
+    if (!passportOrigin && !isAllowedOrigin(req)) return send(403, fail('forbidden'))
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) return send(415, fail('bad_request'))
     try {
       const parsed = req.body // Vercel 在讀取時才解析，格式錯會在這裡丟出
