@@ -1,3 +1,4 @@
+import { getAuthClient } from '../lib/auth'
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
@@ -101,7 +102,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
   return (
     <div className="rules">
       <h1>活動玩法</h1>
-      <p className="lead">當天有消費或取貨，就能抽一次。不限金額，每人每天基本一抽。LINE@ 好友經店員審核可再抽一次。</p>
+      <p className="lead">當天有消費或取貨，就能抽一次。不限金額，每人每天基本一抽。LINE@ 好友驗證後，下一營業日回訪可再抽一次。</p>
       <Facts
         items={[
           ['活動期間', `${longDate(campaign.starts_on)}至 ${longDate(campaign.ends_on)}`],
@@ -206,7 +207,8 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
   const finish = useCallback(() => setRevealed(true), [])
   const date = today()
   const minor = birthday > String(Number(date.slice(0, 4)) - 18) + date.slice(4)
-  function reveal(result: Ticket, settle: () => void) {
+  function reveal(result: Ticket, settle: () => void, originalRequest?: string) {
+    if (originalRequest) { try { sessionStorage.setItem('tsuki.prize.claim.' + result.play_id, originalRequest) } catch { /* storage unavailable */ } }
     trackStore('store_draw_complete', {
       player_type: first ? 'first' : 'return',
       prize_id: result.prize_id,
@@ -240,8 +242,11 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
         if (pending.isToday && !recover) return false
         try {
           const result = await api<Ticket>('draw', { recover: true, request_id: pending.id, phone })
-          if (pending.isToday) reveal(result, pending.settle)
-          else setEarlier({ day: pending.day, ticket: result, settle: pending.settle })
+          if (pending.isToday) reveal(result, pending.settle, pending.id)
+          else {
+            try { sessionStorage.setItem('tsuki.prize.claim.' + result.play_id, pending.id) } catch { /* storage unavailable */ }
+            setEarlier({ day: pending.day, ticket: result, settle: pending.settle })
+          }
           return true
         } catch (err) {
           if (!(err instanceof StoreError) || err.code !== 'no_draw' || pending.isToday) throw err
@@ -289,10 +294,15 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
     try {
       // 保留未確認的請求編號。輸錯手機後仍能以原號碼重試。
       request = claimRequest(String(fields.get('phone')))
+      const autoBonus = fields.has('auto_bonus')
+      const session = await getAuthClient()?.auth.getSession()
+      const token = session?.data.session?.access_token
+      if (autoBonus && !token) throw new StoreError('auth_required')
       const result = await api<Ticket>('draw', {
         request_id: request.id,
         phone: fields.get('phone'),
         code: fields.get('code'),
+        auto_bonus: autoBonus,
         bonus_code: fields.get('bonus_code') || undefined,
         profile: first
           ? {
@@ -303,8 +313,8 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
               guardian: fields.has('guardian'),
             }
           : undefined,
-      })
-      reveal(result, request.settle)
+      }, token)
+      reveal(result, request.settle, request.id)
     } catch (err) {
       setBusy(false)
       trackStore('store_draw_error', { error_code: err instanceof StoreError ? err.code : 'storage' })
@@ -331,7 +341,7 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
       <>
         <DrawProgress step={2} />
         <Voucher id={won.play_id} initial={won} />
-        <a href="/store">回活動頁，申請 LINE@ 好友加碼</a>
+
       </>
     )
   if (won)
@@ -410,9 +420,9 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
               target="_blank"
               rel="noreferrer"
             >
-              加入月島 LINE@（選填，可向店員申請每日加碼一抽）
+              加入月島 LINE@（選填，隔日回訪加碼）
             </a>
-            <p>先完成基本抽獎，再向店員出示 LINE@ 好友畫面取得加碼碼。</p>
+            <p>先完成基本抽獎，再存入月島護照並驗證 LINE@ 好友，下一營業日自動取得回訪加碼資格。</p>
           </>
         )}
       </div>
@@ -422,12 +432,13 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
             busy={busy}
             onTurn={() => submitRef.current?.click()}
           />
-          <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。</p>
+          <p>跟店員拿今天的驗證碼，輸入後點金色旋鈕。已登入護照時，本次獎品會自動保存到會員帳號。</p>
           {!first && (
-            <label>
-              LINE@ 加碼碼（僅限已完成今日基本抽獎）
-              <input name="bonus_code" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={8} pattern="[0-9A-Fa-f]{8}" placeholder="店員發放的 8 碼英數字" />
-            </label>
+            <>
+              <label><input type="checkbox" name="auto_bonus" />使用護照已發放的回訪加碼（先完成今日基本抽獎）</label>
+              <a href="https://passport.kiwimu.com/?screen=passport&tab=prizes">登入護照／查看我的獎品與加碼資格</a>
+              <details><summary>先前店員已發放的加碼碼</summary><label>8 碼加碼碼<input name="bonus_code" autoComplete="off" autoCapitalize="characters" maxLength={8} pattern="[0-9A-Fa-f]{8}" /></label></details>
+            </>
           )}
           <label>
             今日驗證碼
@@ -561,7 +572,7 @@ function Activity() {
           {campaign.status === 'open' ? (
             <>
               <p>
-                當天消費或取貨，不限金額，每人每天基本一抽。LINE@ 好友經店員審核可再抽一次。
+                當天消費或取貨，不限金額，每人每天基本一抽。LINE@ 好友驗證後，下一營業日回訪可再抽一次。
                 <br />
                 抽甜點、飲品優惠，還有機會帶走千層蛋糕。
               </p>

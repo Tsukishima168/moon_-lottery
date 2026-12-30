@@ -105,7 +105,7 @@ try {
   const id = randomUUID()
   const a = await draw('+886 912-000-001', { request_id: id, line_bonus: true })
   check('客人自行勾選不能發放 LINE@ 摸彩券', a.ok && a.prize_id === 'tiramisu' && a.raffle_tickets === 0, a)
-  check('國際格式存成 09 開頭，並記錄同意版本', (await store.sql('SELECT phone||name||consent_version FROM public.store_members')) === '0912000001王小明2026-12-24-v3')
+  check('國際格式存成 09 開頭，並記錄同意版本', (await store.sql('SELECT phone||name||consent_version FROM public.store_members')) === '0912000001王小明2026-12-30-v4')
   check('斷線重送同一結果', (await draw('０９１２０００００１', { request_id: id })).play_id === a.play_id)
   check('今天第二次被擋且沒有多餘資訊', JSON.stringify(Object.keys(await draw('0912000001')).sort()) === '["error","headers","ok","status"]')
   for (const bad of ['0812345678', '091234567', '09123456789', '', null, { a: 1 }, "0912'; DROP TABLE"]) check('手機格式錯', (await draw(bad)).error === 'bad_phone')
@@ -130,17 +130,18 @@ try {
   const approve = (phone, checked = true, options = staff) => call('staff-line-bonus', { phone, checked }, options)
   check('未登入不可審核', (await approve('0912000001', true, {})).status === 401)
   check('未確認不可審核', (await approve('0912000001', false)).error === 'confirm_required')
-  check('必須先完成基本抽獎', (await approve('0912000999')).error === 'line_base_required')
+  check('舊店員入口停止發放即日新碼', (await approve('0912000999')).error === 'line_auto_only')
   check('沒有審核碼不能加抽', (await draw('0912000001', { bonus_code: 'ABCDEF00' })).error === 'line_bonus_required')
-  const approved = await approve('0912000001')
+  const legacyApprove = async(phone) => JSON.parse(await store.sql(`SELECT public.store_gacha_approve_line('local',${lit(phone)})`))
+  const approved = await legacyApprove('0912000001')
   check('審核產生 8 碼', approved.ok && /^[0-9A-F]{8}$/.test(approved.code))
-  check('重複審核同一資格', (await approve('0912000001')).code === approved.code)
+  check('重複審核同一資格', (await legacyApprove('0912000001')).code === approved.code)
   check('加碼碼不能轉給其他手機', (await draw('0912000002', { bonus_code: approved.code })).error === 'line_bonus_required')
   const extraId = randomUUID()
   const attempts = await Promise.all([draw('0912000001', { bonus_code: approved.code, request_id: extraId }), draw('0912000001', { bonus_code: approved.code })])
   const wonExtra = attempts.find(r => r.ok)
   check('並行申請只能加抽一次且共用獎品上限', attempts.filter(r => r.ok).length === 1 && wonExtra.prize_id === 'pudding' && wonExtra.raffle_tickets === 1, attempts)
-  check('再次核准已用資格被拒絕', (await approve('0912000001')).error === 'line_bonus_used')
+  check('再次核准已用資格被拒絕', (await legacyApprove('0912000001')).error === 'line_bonus_used')
   check('第三抽被拒絕', (await draw('0912000001', { bonus_code: approved.code })).error === 'line_bonus_used')
   check('資格記錄已消耗', (await store.sql("SELECT count(*) FROM public.store_line_approvals WHERE consumed_at IS NOT NULL")) === '1')
   check('公開角色不得讀取資格', (await store.sql("SELECT has_table_privilege('anon','public.store_line_approvals','SELECT')")) === 'f')
@@ -292,6 +293,66 @@ try {
   check('資料庫錯誤回 503，不外洩細節', JSON.stringify((await draw('0912000777')).error) === '"server_error"')
   console.error = original
   check('錯誤紀錄沒有個資或認證碼', logs.length >= 2 && !logs.some((l) => /0912000777|王小明|1990-05-05/.test(l) || l.includes(code)), logs)
+  // The actual HTTP route validates the Passport session and calls LINE from the server.
+  const testAccount = randomUUID(), testClaim = randomUUID()
+  await store.sql(`INSERT INTO auth.users(id) VALUES(${lit(testAccount)});`)
+  await setEvent(`starts_on=${T}, ends_on=${T}+5`)
+  const testBase = await draw('0900008766',{request_id:testClaim})
+  check('HTTP fixture base draw',testBase.ok)
+  const passportHeaders={ origin:'https://passport.kiwimu.com', authorization:'Bearer fixture-account-'+testAccount }
+  const unauth = await call('passport-prizes',{request_id:testClaim},{headers:{origin:'https://passport.kiwimu.com'}})
+  check('Passport claim requires account session',unauth.error==='auth_required' && unauth.headers.get('access-control-allow-origin')==='https://passport.kiwimu.com')
+  const actualFetch=globalThis.fetch
+  globalThis.fetch=async(url,options)=>{
+    if(String(url).startsWith('https://api.line.me/oauth2/v2.1/verify'))return Response.json({client_id:'2009156462',expires_in:600,scope:'profile'})
+    if(String(url)==='https://api.line.me/v2/profile')return Response.json({userId:'U'+'2'.repeat(32)})
+    if(String(url)==='https://api.line.me/friendship/v1/status')return Response.json({friendFlag:true})
+    return actualFetch(url,options)
+  }
+  try {
+    const result=await call('passport-prizes',{request_id:testClaim,line_access_token:'fixture-line'},{headers:passportHeaders})
+    check('verified LINE+Passport HTTP schedules next day',result.ok && result.eligible_on>await store.sql('SELECT public.store_gacha_today()'),result)
+    check('HTTP auto bonus before eligibility refused',(await call('draw',{phone:'0900008766',code,request_id:randomUUID(),auto_bonus:true},{headers:{authorization:passportHeaders.authorization}})).error==='return_not_available')
+  } finally {globalThis.fetch=actualFetch}
+  // Private wallet / next-day grant tests use a fully rolled-back PostgreSQL transaction.
+  const regression = await store.sql(`BEGIN;
+  DO $test$
+  DECLARE d date:=public.store_gacha_today(); ev uuid; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid();
+  first_id uuid:=gen_random_uuid(); second_id uuid:=gen_random_uuid(); r jsonb; g jsonb; eligible date;
+  BEGIN
+    INSERT INTO auth.users(id) VALUES(a),(b);
+    INSERT INTO public.store_events(slug,name,starts_on,ends_on,is_active,prizes,caps)
+     VALUES('return-fixture','return',d,d+10,true,${lit(only('pudding'))},${lit(CAPS)}) RETURNING id INTO ev;
+    INSERT INTO public.store_daily_codes(event_id,valid_on,code) VALUES(ev,d,'1234');
+    r:=public.store_gacha_draw_with_line('return-fixture','0900008765','1234',first_id,'fixture-key','{"name":"Test","birthday":"1990-01-01","consent_version":"fixture"}',NULL);
+    IF r->>'ok'<>'true' THEN RAISE EXCEPTION 'base'; END IF;
+    IF public.store_claim_prize(a,(r->>'play_id')::uuid)->>'error'<>'claim_not_found' THEN RAISE EXCEPTION 'public QR accepted as claim'; END IF;
+    IF public.store_claim_prize(a,first_id)->>'ok'<>'true' THEN RAISE EXCEPTION 'claim'; END IF;
+    IF public.store_claim_prize(b,first_id)->>'error'<>'claim_in_use' THEN RAISE EXCEPTION 'claim theft'; END IF;
+    g:=public.store_schedule_return(a,'U11111111111111111111111111111111','return-fixture');
+    IF g->>'ok'<>'true' OR (g->>'eligible_on')::date<=d THEN RAISE EXCEPTION 'same-day grant'; END IF;
+    eligible:=(g->>'eligible_on')::date;
+    IF public.store_auto_return_draw(a,'return-fixture','0900008765','1234',gen_random_uuid(),'fixture-key')->>'error'<>'return_not_available' THEN RAISE EXCEPTION 'same-day use'; END IF;
+    PERFORM set_config('request.jwt.claim.sub',b::text,true);
+    IF jsonb_array_length(public.passport_store_prizes()->'items')<>0 THEN RAISE EXCEPTION 'private prizes leaked'; END IF;
+    PERFORM set_config('request.jwt.claim.sub',a::text,true);
+    IF jsonb_array_length(public.passport_store_prizes()->'items')<>1 OR jsonb_array_length(public.passport_store_prizes()->'grants')<>1 THEN RAISE EXCEPTION 'wallet'; END IF;
+    -- Simulate the next eligible date inside this rolled-back transaction only.
+    EXECUTE format('CREATE OR REPLACE FUNCTION public.store_gacha_today() RETURNS date LANGUAGE sql STABLE SET search_path='''' AS %L', 'SELECT '||quote_literal(eligible::text)||'::date');
+    INSERT INTO public.store_daily_codes(event_id,valid_on,code) VALUES(ev,eligible,'1234');
+    IF public.store_auto_return_draw(a,'return-fixture','0900008765','1234',gen_random_uuid(),'fixture-key')->>'error'<>'line_bonus_required' THEN RAISE EXCEPTION 'no base draw'; END IF;
+    r:=public.store_gacha_draw_with_line('return-fixture','0900008765','1234',gen_random_uuid(),'fixture-key',NULL,NULL);
+    IF r->>'ok'<>'true' THEN RAISE EXCEPTION 'next day base'; END IF;
+    IF public.store_auto_return_draw(b,'return-fixture','0900008765','1234',gen_random_uuid(),'fixture-key')->>'error'<>'return_not_available' THEN RAISE EXCEPTION 'other account'; END IF;
+    r:=public.store_auto_return_draw(a,'return-fixture','0900008765','1234',second_id,'fixture-key');
+    IF r->>'ok'<>'true' THEN RAISE EXCEPTION 'next day bonus'; END IF;
+    IF public.store_auto_return_draw(a,'return-fixture','0900008765','1234',gen_random_uuid(),'fixture-key')->>'error'<>'line_bonus_used' THEN RAISE EXCEPTION 'third draw'; END IF;
+    IF jsonb_array_length(public.passport_store_prizes()->'items')<>2 THEN RAISE EXCEPTION 'bonus wallet'; END IF;
+  END $test$;
+  ROLLBACK;
+  SELECT 'return_wallet_ok';`)
+  check('隔日領取、會員隔離、QR與保存碼分離、第三抽拒絕、獎品自動存入',regression==='return_wallet_ok',regression)
+  check('匿名無法執行私人錢包',await store.sql("SELECT has_function_privilege('anon','public.passport_store_prizes()','EXECUTE')")==='f')
   console.log(`Store API: ${passed} checks passed (disposable PostgreSQL, real HTTP, no external network).`)
 } finally {
   await store.stop()

@@ -30,6 +30,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState('')
+  const claim = (() => { try { return sessionStorage.getItem('tsuki.prize.claim.' + id) } catch { return null } })()
   async function refresh() {
     setError('')
     try {
@@ -231,6 +232,7 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
         )
       )}
       {error && <p role="alert">{error}</p>}
+      {claim && <section><h2>存入會員護照</h2><p>登入後可查看本次獎品，LINE@ 好友驗證後下一營業日自動發放回訪加碼。</p><a className="primary" href={'https://passport.kiwimu.com/?screen=passport&tab=prizes#store_claim=' + claim}>存入我的獎品・LINE@ 回訪加碼</a><button type="button" onClick={async () => { try { await navigator.clipboard.writeText(claim); setSaved('已複製獎品保存碼') } catch { setSaved('請使用上方護照連結。') } }}>複製獎品保存碼</button></section>}
       <details>
         <summary>選用：把紀錄連結到 Passport 會員護照</summary>
         <p>

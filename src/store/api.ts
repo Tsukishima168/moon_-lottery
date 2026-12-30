@@ -39,6 +39,9 @@ const messages: Record<string, string> = {
   line_base_required: '請客人先完成今日基本抽獎，再申請 LINE@ 加碼。',
   line_bonus_required: '加碼碼未核准或不正確，請跟店員確認。',
   line_bonus_used: '這支手機今天的 LINE@ 加碼已使用。',
+  auth_required: '請先登入月島護照，再回來使用隔日加碼。',
+  return_not_available: '今天沒有可用的回訪加碼資格，請先完成今日基本抽獎並查看護照。',
+  line_auto_only: 'LINE@ 回訪加碼已改為護照自動驗證與發放。',
   store_closed: '目前非營業時間，請於營業時間再來。',
   event_closed: '目前未開放抽獎。',
   too_many_attempts: '嘗試次數過多，請稍後再試或洽店員。',
@@ -64,7 +67,7 @@ export class StoreError extends Error {
     return this.code in messages
   }
 }
-export async function api<T>(action: string, body?: object): Promise<T> {
+export async function api<T>(action: string, body?: object, accessToken?: string): Promise<T> {
   // iOS 15 以下沒有 AbortSignal.timeout，自己計時。讀完回應內容才清掉計時器。
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), 20000)
@@ -72,7 +75,7 @@ export async function api<T>(action: string, body?: object): Promise<T> {
     const response = await fetch('/api/store/' + action, {
       method: body ? 'POST' : 'GET',
       cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: 'Bearer ' + accessToken } : {}) },
       body: JSON.stringify(body),
       signal: abort.signal,
     })
