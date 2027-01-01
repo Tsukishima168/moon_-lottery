@@ -97,8 +97,13 @@ async function event({ db }: Context): Promise<Json> {
     status: today < row.starts_on ? 'upcoming' : today > row.ends_on ? 'ended' :
       await acceptingVisitors(db) ? 'open' : 'closed',
     name: row.name, starts_on: row.starts_on, ends_on: row.ends_on,
-    prizes: (row.prizes as Array<{ id: string; label: string; weight: number; redeem: string }>).map((p) => ({
-      id: p.id, label: p.label, percent: p.weight / 10, redeem: p.redeem, limit: limits[p.id] ?? null,
+    prizes: (row.prizes as Array<{ id: string; label: string; weight: number; redeem: string; hidden?: boolean; public_label?: string }>).map((p) => ({
+      id: p.id,
+      label: p.hidden ? (p.public_label || '神秘隱藏獎項') : p.label,
+      percent: p.weight / 10,
+      redeem: p.redeem,
+      limit: limits[p.id] ?? null,
+      ...(p.hidden ? { hidden: true } : {}),
     })),
   }
 }

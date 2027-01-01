@@ -17,6 +17,7 @@ import {
   type Ticket,
 } from './api'
 import { normalizePhone } from '../../api/_lib/store-phone'
+import { BirthdayPicker } from './BirthdayPicker'
 import { PrizeArt, prizeImage } from './PrizeArt'
 import { Machine } from './Machine'
 import { Staff } from './Staff'
@@ -130,7 +131,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
           <PrizeArt id={p.id} />
           <span>
             <strong>{p.label}</strong>
-            <small>{instructions[p.id]}</small>
+            <small>{p.hidden ? '抽中揭曉 · 當場領，缺貨時 30 天內領' : instructions[p.id]}</small>
             {p.limit && (
               <small>
                 {(p.limit.per === 'week' ? '每週' : '每天') + '限量 ' + p.limit.max + ' 個'}
@@ -141,7 +142,7 @@ function Rules({ campaign }: { campaign: Campaign }) {
         </div>
       ))}
       <p className="note">
-        巴斯克或提拉米蘇達到數量上限後，再抽中會改為經典烤布丁。「每週」從週一算到週日。
+        巴斯克、經典十勝低糖千層或神秘隱藏獎項達到數量上限後，再抽中會改為經典烤布丁。「每週」從週一算到週日。
       </p>
 
       <section className="final" aria-labelledby="final-title">
@@ -190,6 +191,7 @@ function DrawProgress({ step }: { step: 0 | 1 | 2 }) {
 // recover：目前不能抽獎，只用原手機號碼取回上次的結果，不需要驗證碼。
 function Draw({ first, recover, back }: { first: boolean; recover: boolean; back: () => void }) {
   const [birthday, setBirthday] = useState('')
+  const [birthdayError, setBirthdayError] = useState('')
   const [staff, setStaff] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -301,6 +303,10 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
       phone.focus()
       return
     }
+    if (first && !staff && (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday < '1900-01-01' || birthday > date)) {
+      setBirthdayError('請填寫有效的出生年月日。')
+      return
+    }
     if (staff) (form.elements.namedItem('code') as HTMLInputElement).value = ''
     setBusy(true)
     if (await showUnconfirmed(phone.value)) return setBusy(false)
@@ -409,17 +415,16 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
               姓名
               <input name="name" required maxLength={50} />
             </label>
-            <label>
-              生日
-              <input
-                type="date"
-                value={birthday}
-                onChange={(e) => setBirthday(e.target.value)}
-                min="1900-01-01"
-                max={date}
-                required
-              />
-            </label>
+            <BirthdayPicker
+              value={birthday}
+              onChange={(next) => {
+                setBirthday(next)
+                setBirthdayError('')
+              }}
+              maxDate={date}
+              required
+              error={birthdayError}
+            />
             <Privacy />
             <label>
               <input type="checkbox" name="consent" required />

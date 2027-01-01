@@ -45,7 +45,8 @@ try {
   await setEvent('is_active=true')
   const ev = await event()
   check('公開機率合計 100%', ev.status === 'open' && ev.prizes.reduce((s, p) => s + p.percent, 0) === 100, ev)
-  check('公開數量上限', ev.prizes[0].limit.max === 1 && ev.prizes[0].limit.per === 'week' && ev.prizes[2].limit === null)
+  check('公開數量上限', ev.prizes[0].limit.max === 1 && ev.prizes[0].limit.per === 'week' && ev.prizes[1].limit.max === 2 && ev.prizes[1].limit.per === 'day' && ev.prizes[2].limit.max === 3 && ev.prizes[2].limit.per === 'week' && ev.prizes[3].limit === null, ev.prizes)
+  check('公開列表隱藏神秘獎項真實名稱', ev.prizes[2].label === '神秘隱藏獎項' && ev.prizes[2].hidden === true && !JSON.stringify(ev).includes('測試用隱藏品名'), ev.prizes[2])
 
   // 請求格式與來源
   check('未知動作 404', (await call('nope')).status === 404 && (await call('constructor')).status === 404)
@@ -81,7 +82,7 @@ try {
   await store.sql("UPDATE public.store_daily_codes SET code='123456'")
   const today = await call('staff-today', {}, staff); code = today.code
   check('舊的 6 碼會換掉，也不能再用', (await store.sql('SELECT code FROM public.store_daily_codes')) === todayCode && (await draw('0912000090', { code: '123456' })).error === 'bad_code')
-  check('店員今日資訊', code === todayCode && today.phase === 'open' && today.remaining.basque === 1 && today.remaining.tiramisu === 2, today)
+  check('店員今日資訊', code === todayCode && today.phase === 'open' && today.remaining.basque === 1 && today.remaining.crepe === 2 && today.remaining.mystery === 3, today)
   check('回應不可快取', today.headers.get('cache-control') === 'no-store')
   ip = '10.0.0.2'
   for (let i = 0; i < 10; i++) await call('staff-login', { password: 'wrong-password' })
@@ -94,7 +95,7 @@ try {
   check('資料庫不存原始 IP', (await store.sql("SELECT count(*) FROM public.staff_auth_attempts WHERE bucket_key LIKE '%10.0.0%'")) === '0')
 
   // 抽獎
-  await setEvent(`prizes=${lit(only('tiramisu'))}`)
+  await setEvent(`prizes=${lit(only('crepe'))}`)
   check('沒勾同意不收資料', (await draw('0912000001', { profile: { ...profile, consent: 'true' } })).error === 'consent_required')
   check('認證碼錯', (await draw('0912000001', { code: '000' })).error === 'bad_code')
   check('第一次要填資料', (await draw('0912000001', { profile: undefined })).error === 'profile_required')
@@ -104,7 +105,7 @@ try {
   check('以上都沒留下會員', (await store.sql('SELECT count(*) FROM public.store_members')) === '0')
   const id = randomUUID()
   const a = await draw('+886 912-000-001', { request_id: id, line_bonus: true })
-  check('客人自行勾選不能發放 LINE@ 摸彩券', a.ok && a.prize_id === 'tiramisu' && a.raffle_tickets === 0, a)
+  check('客人自行勾選不能發放 LINE@ 摸彩券', a.ok && a.prize_id === 'crepe' && a.raffle_tickets === 0, a)
   check('國際格式存成 09 開頭，並記錄同意版本', (await store.sql('SELECT phone||name||consent_version FROM public.store_members')) === '0912000001王小明2026-12-30-v4')
   check('斷線重送同一結果', (await draw('０９１２０００００１', { request_id: id })).play_id === a.play_id)
   check('今天第二次被擋且沒有多餘資訊', JSON.stringify(Object.keys(await draw('0912000001')).sort()) === '["error","headers","ok","status"]')
@@ -125,7 +126,15 @@ try {
   check('二獎每天 2 個，第 3 位改三獎', c.prize_id === 'pudding', c)
   check('下次來店的獎今天不能核銷', (await call('redeem', { play_id: c.play_id, code })).error === 'too_early')
   const closing = await call('staff-today', {}, staff)
-  check('關店核對數量', closing.plays === 3 && closing.drawn.tiramisu === 2 && closing.drawn.pudding === 1 && closing.redeemed.tiramisu === 2 && !closing.redeemed.pudding, closing)
+  check('關店核對數量', closing.plays === 3 && closing.drawn.crepe === 2 && closing.drawn.pudding === 1 && closing.redeemed.crepe === 2 && !closing.redeemed.pudding && closing.remaining.crepe === 0 && closing.remaining.mystery === 3, closing)
+  // 隱藏獎項：抽中才揭曉名稱，每週限量 3 個，第 4 位改降級為烤布丁
+  await setEvent(`prizes=${lit(only('mystery'))}`)
+  const mysteryWins = []
+  for (const phone of ['0912000081', '0912000082', '0912000083', '0912000084']) mysteryWins.push(await draw(phone))
+  check('隱藏獎項抽中揭曉真實名稱且可當場領', mysteryWins.slice(0, 3).every((w) => w.ok && w.prize_id === 'mystery' && w.prize_label === '測試用隱藏品名' && w.redeem_from === today.date), mysteryWins)
+  check('隱藏獎項每週限量 3 個，第 4 位改烤布丁', mysteryWins[3].ok && mysteryWins[3].prize_id === 'pudding', mysteryWins[3])
+  await store.sql("DELETE FROM public.store_plays WHERE member_id IN (SELECT id FROM public.store_members WHERE phone LIKE '091200008%'); DELETE FROM public.store_members WHERE phone LIKE '091200008%'")
+  await setEvent(`prizes=${lit(only('crepe'))}`)
   // Staff-verified extra draw shares the same prize caps and consumes the approval atomically.
   const approve = (phone, checked = true, options = staff) => call('staff-line-bonus', { phone, checked }, options)
   check('未登入不可審核', (await approve('0912000001', true, {})).status === 401)

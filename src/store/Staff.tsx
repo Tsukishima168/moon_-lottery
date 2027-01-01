@@ -14,6 +14,8 @@ type Daily = {
 }
 const names: Record<string, string> = {
   basque: '巴斯克',
+  crepe: '低糖千層',
+  mystery: '神秘隱藏獎',
   tiramisu: '提拉米蘇',
   pudding: '烤布丁',
   drink20: '飲品折抵',
@@ -331,9 +333,21 @@ export function Staff() {
               <div className="row">
                 巴斯克，本週還剩<b>{current.remaining.basque} 個</b>
               </div>
-              <div className="row">
-                提拉米蘇，今天還剩<b>{current.remaining.tiramisu} 個</b>
-              </div>
+              {'crepe' in current.remaining && (
+                <div className="row">
+                  經典十勝低糖千層，今天還剩<b>{current.remaining.crepe} 片</b>
+                </div>
+              )}
+              {'mystery' in current.remaining && (
+                <div className="row">
+                  神秘隱藏獎，本週還剩<b>{current.remaining.mystery} 個</b>
+                </div>
+              )}
+              {'tiramisu' in current.remaining && (
+                <div className="row">
+                  提拉米蘇，今天還剩<b>{current.remaining.tiramisu} 個</b>
+                </div>
+              )}
             </>
           )}
           {prizes.length > 0 && (
