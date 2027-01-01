@@ -1,4 +1,5 @@
-import { getAuthClient } from '../lib/auth'
+import { getAuthClient, signInWithGoogle } from '../lib/auth'
+import { PASSPORT_AUTH_COMPLETE_EVENT } from '../lib/authStorage'
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowRight, Moon, RotateCw } from 'lucide-react'
@@ -196,6 +197,25 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
   const submitRef = useRef<HTMLButtonElement>(null)
   const [won, setWon] = useState<Ticket>()
   const [revealed, setRevealed] = useState(false)
+  const [passportLoggedIn, setPassportLoggedIn] = useState(false)
+  useEffect(() => {
+    if (first) return
+    let alive = true
+    if (typeof document !== 'undefined' && /-auth-token(?:\.\d+)?=/.test(document.cookie)) {
+      void getAuthClient()?.auth.getSession()
+        .then((res) => { if (alive && res.data.session?.access_token) setPassportLoggedIn(true) })
+        .catch(() => {})
+    }
+    const onAuthComplete = (event: Event) => {
+      const detail = (event as CustomEvent<{ status?: string }>).detail
+      if (alive && detail?.status === 'success') setPassportLoggedIn(true)
+    }
+    window.addEventListener(PASSPORT_AUTH_COMPLETE_EVENT, onAuthComplete)
+    return () => {
+      alive = false
+      window.removeEventListener(PASSPORT_AUTH_COMPLETE_EVENT, onAuthComplete)
+    }
+  }, [first])
   // 前幾天抽成但斷線的結果：先給客人看，看完才抽今天的。
   const [earlier, setEarlier] = useState<{ day: string; ticket: Ticket; settle: () => void }>()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -436,7 +456,31 @@ function Draw({ first, recover, back }: { first: boolean; recover: boolean; back
           {!first && (
             <>
               <label><input type="checkbox" name="auto_bonus" />使用護照已發放的回訪加碼（先完成今日基本抽獎）</label>
-              <a href="https://passport.kiwimu.com/?screen=passport&tab=prizes">登入護照／查看我的獎品與加碼資格</a>
+              {passportLoggedIn ? (
+                <p>已登入月島護照，可直接勾選回訪加碼。</p>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setError('')
+                    void signInWithGoogle({
+                      returnTo: window.location.href,
+                      intent: 'store_return_bonus',
+                      onComplete: () => {
+                        setPassportLoggedIn(true)
+                        setError('')
+                      },
+                      onError: (msg) => {
+                        if (msg.message) setError(msg.message)
+                      },
+                    })
+                  }}
+                >
+                  登入月島護照（登入後自動回到此頁）
+                </button>
+              )}
+              <a href="https://passport.kiwimu.com/?screen=passport&tab=prizes">查看我的獎品與加碼資格</a>
               <details><summary>先前店員已發放的加碼碼</summary><label>8 碼加碼碼<input name="bonus_code" autoComplete="off" autoCapitalize="characters" maxLength={8} pattern="[0-9A-Fa-f]{8}" /></label></details>
             </>
           )}

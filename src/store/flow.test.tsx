@@ -279,6 +279,32 @@ describe('抽成但回應遺失', () => {
     await enter('0912345678')
     expect((document.querySelector('[name="code"]') as HTMLInputElement).required).toBe(true)
   })
+  it('回訪加碼未登入護照時，可原頁開 SSO 並帶回跳網址，完成後即時更新登入狀態', async () => {
+    drawServer()
+    const opened: string[] = []
+    const fakePopup = { closed: false, close: vi.fn(), focus: vi.fn() }
+    vi.spyOn(window, 'open').mockImplementation((url) => {
+      opened.push(String(url))
+      return fakePopup as unknown as Window
+    })
+    await openStore()
+    await enter('0912345678')
+    await press('登入月島護照（登入後自動回到此頁）')
+    expect(opened).toHaveLength(1)
+    const loginUrl = new URL(opened[0])
+    expect(loginUrl.origin).toBe('https://passport.kiwimu.com')
+    expect(loginUrl.searchParams.get('redirect_to')).toBe('https://gacha.kiwimu.com/store')
+    expect(loginUrl.searchParams.get('mode')).toBe('sso')
+    expect(loginUrl.searchParams.get('intent')).toBe('store_return_bonus')
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: 'https://passport.kiwimu.com',
+        data: { type: 'kiwimu:sso:complete', status: 'success' },
+      }))
+    })
+    expect(page()).toContain('已登入月島護照，可直接勾選回訪加碼')
+    expect(fakePopup.close).toHaveBeenCalledOnce()
+  })
 })
 
 describe('第一步檢查手機格式', () => {
