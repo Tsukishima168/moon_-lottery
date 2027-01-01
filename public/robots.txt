@@ -7,6 +7,9 @@
 User-agent: OAI-SearchBot
 Allow: /
 Allow: /llms.txt
+Disallow: /api/
+Disallow: /store/staff
+Disallow: /store/r
 Disallow: /*?*token=
 Disallow: /*?*access_token=
 Disallow: /*?*refresh_token=
@@ -21,6 +24,9 @@ Disallow: /
 User-agent: ChatGPT-User
 Allow: /
 Allow: /llms.txt
+Disallow: /api/
+Disallow: /store/staff
+Disallow: /store/r
 Disallow: /*?*token=
 Disallow: /*?*access_token=
 Disallow: /*?*refresh_token=
@@ -32,6 +38,9 @@ Disallow: /*?*email=
 User-agent: *
 Allow: /
 Allow: /llms.txt
+Disallow: /api/
+Disallow: /store/staff
+Disallow: /store/r
 Disallow: /*?*token=
 Disallow: /*?*access_token=
 Disallow: /*?*refresh_token=
