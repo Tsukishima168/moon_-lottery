@@ -5,6 +5,7 @@ export type Prize = {
   label: string
   percent: number
   limit: { max: number; per: 'week' | 'day' } | null
+  hidden?: boolean
 }
 export type Campaign = {
   status: 'unavailable' | 'upcoming' | 'open' | 'closed' | 'ended'
@@ -156,6 +157,8 @@ export const ticketUrl = (id: string) => location.origin + '/store/r#' + id
 export const HOURS = '週二至五 13:00–18:00、週六 11:00–19:00、週日 11:00–18:00'
 export const instructions: Record<string, string> = {
   basque: '30 天內，取貨前 3 天預約',
+  crepe: '當場領，缺貨時 30 天內領',
+  mystery: '當場領，缺貨時 30 天內領',
   tiramisu: '當場領，缺貨時 30 天內領',
   pudding: '下次來店，30 天內',
   drink20: '下次來店，30 天內',

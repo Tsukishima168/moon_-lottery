@@ -42,3 +42,6 @@ it('shows the next business day when the voucher would open on a closed day', ()
 it('tells blessing winners when the raffle is drawn', () => {
   expect(render('2027-01-02', false, 'blessing')).toContain('2027/2/20（六）19:30 起回到活動頁開獎')
 })
+it('shows neutral pickup guidance for mystery prize winners', () => {
+  expect(render('2027-01-02', false, 'mystery')).toContain('款式依現場供應為準')
+})

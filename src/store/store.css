@@ -522,19 +522,85 @@ button.knob:active {
     scale: 1.12;
   }
 }
-.discount {
+.discount,
+.mystery {
   display: grid;
   place-items: center;
+  gap: 2px;
   font:
-    bold 1.2rem Georgia,
+    bold 1.1rem Georgia,
     serif;
 }
-.ticket .discount {
+.mystery span {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.ticket .discount,
+.ticket .mystery {
   font-size: clamp(44px, 10vw, 72px);
 }
-.ticket .discount svg {
+.ticket .discount svg,
+.ticket .mystery svg {
   width: 1em;
   height: 1em;
+}
+.birthday-picker {
+  border: 0;
+  padding: 0;
+  margin: 16px 0;
+}
+.birthday-picker legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.birthday-year-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.birthday-year-row input {
+  margin-top: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+.birthday-step {
+  width: auto;
+  margin: 0;
+  padding: 0 14px;
+  min-height: 50px;
+  font-size: 14px;
+  white-space: nowrap;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.birthday-md-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.birthday-md-row select {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+  padding: 12px 13px;
+  background: #fffcf6;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.birthday-hint {
+  margin-top: 6px;
+  color: #516452;
+  font-size: 13px;
+}
+.birthday-error {
+  margin: 6px 0 0;
+  font-size: 14px;
 }
 .demo {
   width: min(96vw, 60dvh, 460px);
@@ -768,6 +834,7 @@ header a {
   .prize-row:nth-child(3 of .prize-row) { animation-delay: 120ms }
   .prize-row:nth-child(4 of .prize-row) { animation-delay: 180ms }
   .prize-row:nth-child(5 of .prize-row) { animation-delay: 240ms }
+  .prize-row:nth-child(6 of .prize-row) { animation-delay: 300ms }
 }
 @keyframes draw-step { from { transform: scaleX(0) } }
 @keyframes moon-ring {

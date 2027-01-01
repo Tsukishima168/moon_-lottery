@@ -135,6 +135,9 @@ export function Voucher({ id, initial }: { id: string; initial?: Ticket }) {
             {ticket.prize_id === 'tiramisu' && !ticket.redeemed && !expired && (
               <p>部分口味含酒。未滿 18 歲或不方便喝酒，請跟店員說，改換不含酒的口味。</p>
             )}
+            {ticket.prize_id === 'mystery' && !ticket.redeemed && !expired && (
+              <p>請向店員出示這張券領取，款式依現場供應為準。</p>
+            )}
             {ticket.redeemed_at && (
               <p>
                 {new Date(ticket.redeemed_at).toLocaleString('zh-TW', {

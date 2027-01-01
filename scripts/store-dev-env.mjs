@@ -19,12 +19,20 @@ export const DEV_PASSWORD = 'local-dev-only'
 export const DEV_MANAGER_PASSWORD = 'local-manager-password'
 export const PRIZES = [
   { id: 'basque', label: '北海道經典巴斯克 6 吋', weight: 5, redeem: 'later', tickets: 0 },
-  { id: 'tiramisu', label: '提拉米蘇 200ml 一個', weight: 30, redeem: 'now', tickets: 0 },
+  { id: 'crepe', label: '經典十勝低糖千層一片', weight: 30, redeem: 'now', tickets: 0 },
+  { id: 'mystery', label: '測試用隱藏品名', weight: 20, redeem: 'now', tickets: 0, hidden: true, public_label: '神秘隱藏獎項' },
   { id: 'pudding', label: '經典烤布丁一個', weight: 100, redeem: 'later', tickets: 0 },
   { id: 'drink20', label: '飲品折 NT$20', weight: 250, redeem: 'later', tickets: 0 },
-  { id: 'blessing', label: 'Kiwimu 祝福', weight: 615, redeem: 'none', tickets: 1 },
+  { id: 'blessing', label: 'Kiwimu 祝福', weight: 595, redeem: 'none', tickets: 1 },
 ]
-export const CAPS = { fallback: 'pudding', limits: { basque: { per: 'week', max: 1 }, tiramisu: { per: 'day', max: 2 } } }
+export const CAPS = {
+  fallback: 'pudding',
+  limits: {
+    basque: { per: 'week', max: 1 },
+    crepe: { per: 'day', max: 2 },
+    mystery: { per: 'week', max: 3 },
+  },
+}
 
 function postgresBin() {
   const linux = '/usr/lib/postgresql' // GitHub ubuntu 執行環境內建，但不在 PATH

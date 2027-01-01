@@ -336,7 +336,7 @@ describe('店員頁過夜', () => {
       server.calls++
       if (server.mode === 'offline') throw new TypeError('Load failed')
       if (server.mode === 'expired') return json({ ok: false, error: 'staff_required' }, 401)
-      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '5221' : '6221', phase: 'open', plays: server.plays, remaining: { basque: 1, tiramisu: 2 }, drawn: {}, redeemed: {} })
+      return json({ ok: true, date: server.day, code: server.day === '2026-12-25' ? '5221' : '6221', phase: 'open', plays: server.plays, remaining: { basque: 1, crepe: 2, mystery: 3 }, drawn: {}, redeemed: {} })
     })
     document.body.innerHTML = '<main></main>'
     const { Staff } = await import('./Staff')
@@ -405,5 +405,90 @@ describe('店員頁過夜', () => {
     await front()
     expect(page()).not.toContain('5221')
     expect(page()).toContain('登入已過期')
+  })
+})
+
+describe('第一次參加生日快速選擇器', () => {
+  function setField(selector: string, value: string) {
+    const el = document.querySelector(selector) as HTMLInputElement | HTMLSelectElement
+    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')!.set!
+    setter.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  it('可用 ±10 年快速切換（預設基準 1995）、支援全形數字並組出正確 YYYY-MM-DD', async () => {
+    let submitted: Record<string, unknown> | undefined
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/event')) return json({ ok: true, status: 'open', starts_on: '2026-12-25', ends_on: '2027-02-16', prizes: [] })
+      if (url.endsWith('/draw')) {
+        submitted = JSON.parse(String(init?.body))
+        return json({ ok: true, play_id: 'play-bday', prize_id: 'blessing', prize_label: 'Kiwimu 祝福', raffle_tickets: 1, redeem_from: null, expires_on: null, redeemed: false })
+      }
+      return json({ ok: false, error: 'not_found' })
+    }))
+    await openStore()
+    await press('第一次參加')
+    // 基準 1995 按一次 -10 年 -> 1985，再按 +10 年 -> 1995
+    await press('-10 年')
+    expect((document.querySelector('[name="birthday_year"]') as HTMLInputElement).value).toBe('1985')
+    await press('+10 年')
+    expect((document.querySelector('[name="birthday_year"]') as HTMLInputElement).value).toBe('1995')
+    // 全形數字自動轉半形並於 2 月自動限制日數（非閏年 28 天）
+    await act(async () => {
+      setField('[name="birthday_year"]', '１９９５')
+      setField('[name="birthday_month"]', '01')
+      setField('[name="birthday_day"]', '31')
+      setField('[name="birthday_month"]', '02')
+    })
+    // 超過當月天數的日期清空重選，不默默改成別天
+    expect((document.querySelector('[name="birthday_day"]') as HTMLSelectElement).value).toBe('')
+    await act(async () => setField('[name="birthday_day"]', '28'))
+    await act(async () => {
+      setField('[name="phone"]', '0912345678')
+      setField('[name="name"]', '王小明')
+      const consent = document.querySelector('[name="consent"]') as HTMLInputElement
+      consent.checked = true
+      consent.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await press('下一步')
+    expect(page()).toContain('輸入今日驗證碼')
+    fill('code', '5221')
+    await press('轉扭蛋')
+    expect((submitted?.profile as { birthday?: string })?.birthday).toBe('1995-02-28')
+  })
+
+  it.each([
+    ['年份退一格', '199'],
+    ['年份超出範圍', '1895'],
+  ])('%s時保留已選的月、日與已打的年份', async (_name, year) => {
+    drawServer()
+    await openStore()
+    await press('第一次參加')
+    const value = (name: string) => (document.querySelector(`[name="birthday_${name}"]`) as HTMLInputElement).value
+    await act(async () => setField('[name="birthday_year"]', '1995'))
+    await act(async () => setField('[name="birthday_month"]', '05'))
+    await act(async () => setField('[name="birthday_day"]', '20'))
+    await act(async () => setField('[name="birthday_year"]', year))
+    expect([value('year'), value('month'), value('day')]).toEqual([year, '05', '20'])
+    expect(page().includes('之間的西元年')).toBe(year.length === 4)
+    // 不合法時父層拿到空值：未成年同意框不出現；改回正確年份即恢復
+    expect(page()).not.toContain('法定代理人同意。')
+    await act(async () => setField('[name="birthday_year"]', '2015'))
+    expect([value('month'), value('day')]).toEqual(['05', '20'])
+    expect(page()).toContain('我已取得法定代理人同意')
+  })
+
+  it('未滿 18 歲生日會立即出現法定代理人同意核取框', async () => {
+    drawServer()
+    await openStore()
+    await press('第一次參加')
+    await act(async () => {
+      setField('[name="birthday_year"]', '2015')
+      setField('[name="birthday_month"]', '05')
+      setField('[name="birthday_day"]', '10')
+    })
+    expect(page()).toContain('我已取得法定代理人同意')
   })
 })
